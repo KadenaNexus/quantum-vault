@@ -38,6 +38,8 @@
   @media (max-width:900px) { .nx-part { display:none; } }
   .nx-nav { display:flex; gap:1rem; min-width:0; overflow-x:auto; scrollbar-width:none; margin-left:auto; font-size:.9rem; }
   .nx-nav a { color:var(--teal); text-decoration:none; white-space:nowrap; }
+  .nx-buy { display:inline-flex; align-items:center; padding:.45rem .85rem; border-radius:8px; background:var(--orange); color:#fff; font-weight:700; font-size:.85rem; text-decoration:none; white-space:nowrap; }
+  .nx-buy:hover { filter:brightness(1.08); }
   .nx-actions { display:flex; align-items:center; gap:.6rem; flex-shrink:0; }
   .nx-actions button { margin:0; padding:.45rem .8rem; font:inherit; font-size:.85rem; font-weight:600; background:transparent; color:var(--text); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
   button:focus-visible, a:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
@@ -90,7 +92,7 @@
     <a class="nx-brand" href="/"><img src="/nexus-mark.png" width="32" alt=""><span>Kadena Quantum Vault</span></a>
     <a class="nx-part" href="https://kadena.ws/">Part of Kadena Nexus</a>
     <nav class="nx-nav"><a href="/">Devnet demo</a></nav>
-    <div class="nx-actions"><button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button></div>
+    <div class="nx-actions"><button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button><a class="nx-buy" href="https://www.gate.com/trade/KDA_USDT" target="_blank" rel="noopener noreferrer">Buy KDA</a></div>
   </div>
 </header>
 <div class="banner"><strong>Experimental research.</strong> Private Chainweb devnet, test KDA only. No independent audit yet. A mainnet release is planned in the next few days.</div>
