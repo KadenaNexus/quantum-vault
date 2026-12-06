@@ -1,0 +1,239 @@
+;; Kadena Quantum Vault: contract tests.
+;;
+;; Run with Pact 5:   pact tests/quantum-vault.repl
+;;
+;; The signatures in vectors.repl are made by the signing tool
+;; (signer/gen_vectors.py). Verifying them here proves that the tool and
+;; the contract hash identically.
+
+(env-gasmodel "table")
+(env-gaslimit 100000000)
+(env-chain-data { "chain-id": "1" })
+
+;; ---------------------------------------------------------------- coin
+(begin-tx "load coin")
+(load "deps/coin/fungible-v2.pact")
+(load "deps/coin/fungible-xchain-v1.pact")
+(load "deps/coin/coin-v5.pact")
+(create-table coin.coin-table)
+(create-table coin.allocation-table)
+(commit-tx)
+
+;; -------------------------------------------------------------- deploy
+(load "vectors.repl")
+
+(begin-tx "deploy vault")
+(env-sigs [{ "key": "ns-admin-key", "caps": [] }])
+(define-namespace "nexus-test" (read-keyset "ns-admin") (read-keyset "ns-admin"))
+(load "../pact/quantum-vault.pact")
+(commit-tx)
+(env-sigs [])
+
+;; ------------------------------------------- hashing matches the signer
+(begin-tx "hashing rules")
+(use nexus-test.quantum-vault)
+
+(expect "Pact hash anchor"
+  "Mk3PAn3UowqTLEQfNlol6GsXPe-kuOWJSCU0cbgbcs8"
+  (hash "hello"))
+
+(expect "vault id matches the signing tool"
+  (read-string "vault-id")
+  (vault-id-of (read-string "salt") (read-string "fp0")))
+
+(expect "message digest matches the signing tool"
+  (read-string "digest0")
+  (message-digest (read-string "vault-id") 0 (read-string "alice-account")
+    1.5 (read-string "fp1")))
+
+(expect "digits match the signing tool"
+  (read-string "digits0-hex")
+  (concat (map (lambda (d:integer) (int-to-str 16 d))
+               (digits (read-string "digest0")))))
+
+(expect "signature 0 gives key 0's fingerprint"
+  (read-string "fp0")
+  (signature-fingerprint (read-string "salt") 0 (read-string "digest0")
+    (read-msg "sig0")))
+
+(expect "a chain already at its end is returned unchanged"
+  (read-string "fp0")
+  (chain-end "p|" 0 15 (read-string "fp0")))
+(commit-tx)
+
+;; ---------------------------------------------------------- create vault
+(begin-tx "create vault")
+(use nexus-test.quantum-vault)
+
+(expect-failure "salt must be a hash string"
+  (create-vault "short" (read-string "fp0")))
+(expect-failure "fingerprint must be base64url"
+  (create-vault (read-string "salt")
+    "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"))
+
+(expect "create-vault returns the id"
+  (read-string "vault-id")
+  (at "vault-id" (create-vault (read-string "salt") (read-string "fp0"))))
+
+(expect-failure "a vault cannot be created twice"
+  (create-vault (read-string "salt") (read-string "fp0")))
+
+(expect "new vault starts at key 0" 0
+  (at "counter" (get-vault (read-string "vault-id"))))
+(commit-tx)
+
+;; ----------------------------------------------------------------- fund
+(begin-tx "fund vault")
+(use nexus-test.quantum-vault)
+(test-capability (coin.COINBASE))
+(coin.coinbase "funder" (read-keyset "funder") 100.0)
+
+(env-sigs
+  [{ "key": "funder-key"
+   , "caps": [(coin.TRANSFER "funder"
+                (at "account" (get-vault (read-string "vault-id"))) 10.0)] }])
+(deposit (read-string "vault-id") "funder" 10.0)
+
+(expect "vault holds the deposit" 10.0
+  (vault-balance (read-string "vault-id")))
+(expect-failure "cannot deposit to a vault that does not exist"
+  (deposit (read-string "fp2") "funder" 1.0))
+(commit-tx)
+
+;; -------------------------------------------- nothing but the signature
+(begin-tx "attacks")
+(use nexus-test.quantum-vault)
+
+;; Every Ed25519 key in the test signs everything: still no access.
+(env-sigs
+  [ { "key": "ns-admin-key", "caps": [] }
+    { "key": "funder-key", "caps": [] }
+    { "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "caps": [] } ])
+
+(expect-failure "the vault's coin account cannot be spent directly" "not acquired"
+  (let ((account (at "account" (get-vault (read-string "vault-id")))))
+    (install-capability (coin.TRANSFER account (read-string "alice-account") 1.0))
+    (coin.transfer-create account (read-string "alice-account")
+      (read-keyset "alice") 1.0)))
+
+(expect-failure "the module is locked" "locked"
+  (acquire-module-admin nexus-test.quantum-vault))
+
+(expect-failure "changed amount is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.6 (read-string "fp1") (read-msg "sig0")))
+
+(expect-failure "changed recipient is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "bob-account")
+    (read-keyset "bob") 1.5 (read-string "fp1") (read-msg "sig0")))
+
+(expect-failure "changed next key is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp2") (read-msg "sig0")))
+
+(expect-failure "a signature from another key is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "bob-account")
+    (read-keyset "bob") 0.250000000001 (read-string "fp2") (read-msg "sig1")))
+
+(expect-failure "a short signature is rejected" "67 elements"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1") (drop 1 (read-msg "sig0"))))
+
+(expect-failure "a damaged signature element is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1")
+    (+ [(hash "x")] (drop 1 (read-msg "sig0")))))
+
+(expect-failure "recipient must be a principal" "principal"
+  (withdraw (read-string "vault-id") "alice"
+    (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0")))
+
+(expect "check-withdrawal says yes to the real one" true
+  (check-withdrawal (read-string "vault-id") (read-string "alice-account")
+    1.5 (read-string "fp1") (read-msg "sig0")))
+(expect "check-withdrawal says no to a changed one" false
+  (check-withdrawal (read-string "vault-id") (read-string "alice-account")
+    1.6 (read-string "fp1") (read-msg "sig0")))
+
+;; Keep this one last: in the REPL a failed call does not undo its earlier
+;; writes (on chain the whole transaction reverts), so it moves the counter.
+(expect-failure "the right recipient with the wrong guard is rejected" "protocol violation"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "bob") 1.5 (read-string "fp1") (read-msg "sig0")))
+(rollback-tx)
+
+;; ------------------------------------------------- withdrawal 1 (key 0)
+;; No signatures at all: the one-time signature is the only authority.
+(begin-tx "withdraw 1")
+(use nexus-test.quantum-vault)
+(env-sigs [])
+(env-gaslimit 150000)
+(env-gas 0)
+(withdraw (read-string "vault-id") (read-string "alice-account")
+  (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0"))
+(print (format "GAS withdraw 1 (verify + transfer-create): {}" [(env-gas)]))
+(env-gaslimit 100000000)
+
+(expect "alice received 1.5" 1.5 (coin.get-balance (read-string "alice-account")))
+(expect "vault holds 8.5" 8.5 (vault-balance (read-string "vault-id")))
+(expect "counter moved to 1" 1 (at "counter" (get-vault (read-string "vault-id"))))
+(expect "current key is now key 1" (read-string "fp1")
+  (at "fingerprint" (get-vault (read-string "vault-id"))))
+(commit-tx)
+
+;; ---------------------------------------------------------------- replay
+(begin-tx "replay")
+(use nexus-test.quantum-vault)
+; Right after the rotation the next key in this request equals the current
+; key, so the contract stops it before it even looks at the signature.
+(expect-failure "a used signature cannot be replayed" "next key must differ"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0")))
+(rollback-tx)
+
+;; ------------------------------------------------- withdrawal 2 (key 1)
+(begin-tx "withdraw 2")
+(use nexus-test.quantum-vault)
+(env-gas 0)
+(withdraw (read-string "vault-id") (read-string "bob-account")
+  (read-keyset "bob") 0.250000000001 (read-string "fp2") (read-msg "sig1"))
+(print (format "GAS withdraw 2: {}" [(env-gas)]))
+
+(expect "bob received the exact amount" 0.250000000001
+  (coin.get-balance (read-string "bob-account")))
+(expect "counter moved to 2" 2 (at "counter" (get-vault (read-string "vault-id"))))
+(expect "current key is now key 2" (read-string "fp2")
+  (at "fingerprint" (get-vault (read-string "vault-id"))))
+(commit-tx)
+
+;; ------------------------------------------ replay after a second rotation
+;; Now the next key in the old request (key 1) no longer equals the current
+;; key (key 2), so only the signature check stands between it and the funds.
+(begin-tx "replay after second rotation")
+(use nexus-test.quantum-vault)
+(expect-failure "withdrawal 1 cannot be replayed two keys later" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0")))
+(expect-failure "withdrawal 2 cannot be replayed" "next key must differ"
+  (withdraw (read-string "vault-id") (read-string "bob-account")
+    (read-keyset "bob") 0.250000000001 (read-string "fp2") (read-msg "sig1")))
+(expect "the replays moved nothing" 8.249999999999 (vault-balance (read-string "vault-id")))
+(expect "the vault is still on key 2" 2 (at "counter" (get-vault (read-string "vault-id"))))
+(commit-tx)
+
+;; ------------------------------------ a failed withdrawal leaves no trace
+;; Its own transaction, rolled back by the failure the way the chain does it.
+(begin-tx "failed withdrawal")
+(use nexus-test.quantum-vault)
+(expect-failure "a withdrawal with a bad signature fails" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.0 (read-string "fp1") (read-msg "sig1")))
+(rollback-tx)
+(begin-tx "state after the failure")
+(use nexus-test.quantum-vault)
+(expect "balance unchanged" 8.249999999999 (vault-balance (read-string "vault-id")))
+(expect "key unchanged" (read-string "fp2") (at "fingerprint" (get-vault (read-string "vault-id"))))
+(expect "alice unchanged" 1.5 (coin.get-balance (read-string "alice-account")))
+(commit-tx)
+
+(print "quantum-vault.repl finished")

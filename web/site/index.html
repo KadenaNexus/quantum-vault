@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kadena Quantum Vault | Kadena Nexus</title>
+<meta name="description" content="An experimental quantum-resistant KDA vault: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. Private Chainweb devnet, test KDA only, no hard fork.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kadena Nexus">
+<meta property="og:title" content="Kadena Quantum Vault: devnet demo">
+<meta property="og:description" content="An experimental quantum-resistant KDA vault: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. Private Chainweb devnet, test KDA only, no hard fork.">
+<meta property="og:url" content="https://quantumvault.kadena.ws/">
+<meta property="og:image" content="https://quantumvault.kadena.ws/technical/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kadena Quantum Vault: an experimental quantum-resistant KDA vault. Private devnet, test KDA only.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@KadenaNexus">
+<meta name="twitter:title" content="Kadena Quantum Vault: devnet demo">
+<meta name="twitter:description" content="An experimental quantum-resistant KDA vault: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. Private Chainweb devnet, test KDA only, no hard fork.">
+<meta name="twitter:image" content="https://quantumvault.kadena.ws/technical/og.png">
+<link rel="icon" type="image/png" href="nexus-mark.png">
+<script src="theme.js"></script>
+<style>
+  :root { --bg:#081820; --panel:#0f2630; --field:#0a1c24; --line:#1f3a45; --text:#e8f1f3; --dim:#9bb3bb; --teal:#4fb8d2; --brand:#1C637B; --orange:#E2710A; --red:#ef6a5b; --green:#58d68d; --warn-bg:#3a2a10; --warn-text:#ffd9a6; --warn-line:#6b4a17; --grid:rgba(79,184,210,.06); --cell:#17343f; color-scheme:dark; }
+  :root[data-theme="light"] { --bg:#f3f7f8; --panel:#ffffff; --field:#f3f7f8; --line:#D6E0E4; --text:#123A48; --dim:#4F6B76; --teal:#1C637B; --red:#b3261e; --green:#1b7f4b; --warn-bg:#fff3df; --warn-text:#7a4300; --warn-line:#f0c987; --grid:rgba(28,99,123,.07); --cell:#e3ecef; color-scheme:light; }
+  [hidden] { display:none !important; }
+  * { box-sizing: border-box; }
+  body { margin:0; color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background-color:var(--bg);
+         background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:32px 32px; }
+  .mono, code, dd, #log, .chip b, textarea, .kv span { font-family:ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+
+  .nx-top { border-bottom:1px solid var(--line); background:var(--bg); }
+  .nx-wrap { display:flex; align-items:center; gap:1rem; max-width:76rem; margin:0 auto; padding:.9rem 1.25rem; }
+  .nx-brand { display:flex; align-items:center; gap:.6rem; text-decoration:none; font:700 1.1rem/1 "Bricolage Grotesque",system-ui,sans-serif; color:var(--text); white-space:nowrap; min-width:0; }
+  .nx-brand img { width:32px; height:auto; }
+  .nx-brand span { overflow:hidden; text-overflow:ellipsis; }
+  .nx-part { font:400 .85rem/1 "Instrument Sans",system-ui,sans-serif; color:var(--dim); text-decoration:none; padding-left:1rem; border-left:1px solid var(--line); white-space:nowrap; }
+  .nx-part:hover { color:var(--text); }
+  @media (max-width:900px) { .nx-part { display:none; } }
+  .nx-nav { display:flex; gap:1rem; min-width:0; overflow-x:auto; scrollbar-width:none; margin-left:auto; font-size:.9rem; }
+  .nx-nav a { color:var(--teal); text-decoration:none; white-space:nowrap; }
+  .nx-actions { display:flex; align-items:center; gap:.6rem; flex-shrink:0; }
+  .nx-actions button { margin:0; padding:.45rem .8rem; font-size:.85rem; background:transparent; color:var(--text); border:1px solid var(--line); }
+  .live { display:flex; align-items:center; gap:.45rem; font-size:.8rem; color:var(--dim); white-space:nowrap; }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 0 0 var(--green); animation:pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 7px transparent; } 100% { box-shadow:0 0 0 0 transparent; } }
+  @media (max-width:560px) { .live span { display:none; } }
+  @media (prefers-reduced-motion: reduce) { .live i { animation:none; } .cell::before { transition:none; } }
+
+  .banner { background:var(--warn-bg); color:var(--warn-text); border-bottom:1px solid var(--warn-line); padding:10px 20px; font-size:14px; text-align:center; }
+
+  .wrap { max-width:76rem; margin:0 auto; padding:1.5rem 1.25rem 2rem; }
+  .hero { margin-bottom:1.25rem; }
+  .eyebrow { font:600 .75rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--orange); }
+  h1 { font-size:clamp(1.6rem, 3.2vw, 2.4rem); line-height:1.15; margin:.6rem 0 .5rem; max-width:24ch; text-wrap:balance; }
+  h1 em { font-style:normal; color:var(--teal); }
+  .hero p { margin:0; color:var(--dim); max-width:72ch; }
+  .chips { display:flex; flex-wrap:wrap; gap:.5rem; margin:1rem 0 0; padding:0; list-style:none; }
+  .chip { border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:.3rem .75rem; font-size:.8rem; color:var(--dim); }
+  .chip b { color:var(--text); font-weight:600; }
+
+  .cols { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start; }
+  .col { display:grid; gap:1rem; min-width:0; }
+  @media (max-width:980px) { .cols { grid-template-columns:minmax(0,1fr); } }
+
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; min-width:0; }
+  h2 { font-size:1.05rem; margin:0 0 10px; display:flex; gap:10px; align-items:center; }
+  h2 .n { background:var(--orange); color:#fff; width:26px; height:26px; border-radius:6px; display:inline-grid; place-items:center; font:600 13px/1 ui-monospace, Menlo, Consolas, monospace; flex-shrink:0; }
+  h2 .tag { margin-left:auto; font:500 .7rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); border:1px solid var(--line); border-radius:4px; padding:.25rem .4rem; white-space:nowrap; }
+  p { margin:6px 0; color:var(--dim); }
+  label { display:block; font-size:13px; color:var(--dim); margin:10px 0 4px; }
+  input, textarea { width:100%; background:var(--field); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
+  input:focus, textarea:focus { outline:2px solid var(--teal); outline-offset:1px; }
+  textarea { min-height:84px; font-size:14px; }
+  input.mono { font-size:14px; }
+  button { background:var(--brand); color:#fff; border:0; border-radius:8px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; margin:10px 8px 0 0; }
+  button.alt { background:transparent; color:var(--teal); border:1px solid var(--teal); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+  .row { display:grid; grid-template-columns:1.6fr 1fr; gap:12px; }
+  @media (max-width:640px) { .row { grid-template-columns:1fr; } }
+  dl { display:grid; grid-template-columns:130px 1fr; gap:6px 12px; margin:10px 0 0; font-size:14px; }
+  dt { color:var(--dim); } dd { margin:0; word-break:break-all; }
+  .big { font-size:22px; font-family:inherit; font-weight:700; color:var(--text); }
+  .ok { color:var(--green); } .bad { color:var(--red); } .note { color:var(--orange); }
+
+  /* signature anatomy */
+  .chains { display:grid; grid-template-columns:repeat(17, minmax(0,1fr)); gap:4px; margin:12px 0 8px; }
+  @media (max-width:560px) { .chains { grid-template-columns:repeat(12, minmax(0,1fr)); } }
+  .cell { position:relative; aspect-ratio:1 / 1.5; background:var(--cell); border-radius:4px; overflow:hidden; display:grid; place-items:end center; font:600 10px/1.6 ui-monospace, Menlo, Consolas, monospace; color:var(--text); }
+  .cell::before { content:""; position:absolute; left:0; right:0; bottom:0; height:var(--h, 0%); background:var(--teal); opacity:.55; transition:height .5s ease; }
+  .cell.sum::before { background:var(--orange); }
+  .cell span { position:relative; }
+  .legend { display:flex; flex-wrap:wrap; gap:.4rem 1rem; font-size:12px; color:var(--dim); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; background:var(--teal); opacity:.6; margin-right:.35rem; vertical-align:-1px; }
+  .legend i.o { background:var(--orange); }
+  .kv { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; font-size:13px; margin-top:10px; }
+  .kv b { font-weight:400; color:var(--dim); } .kv span { word-break:break-all; }
+  details { margin-top:10px; font-size:13px; }
+  summary { cursor:pointer; color:var(--teal); }
+  details pre { margin:8px 0 0; padding:10px; background:var(--field); border:1px solid var(--line); border-radius:8px; max-height:220px; overflow:auto; font:12px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; word-break:break-all; }
+
+  #log { font-size:13px; white-space:pre-wrap; word-break:break-word; max-height:300px; overflow:auto; margin:0; }
+  .spec { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:13px; margin:0; }
+  .spec dt { color:var(--dim); } .spec dd { text-align:right; word-break:normal; }
+  .hero-cta { display:flex; flex-wrap:wrap; gap:.6rem; margin:.9rem 0 0; }
+  .hero-cta a { display:inline-flex; align-items:center; gap:.4rem; padding:.55rem 1rem; border-radius:8px; font-weight:600; font-size:.95rem; text-decoration:none; border:1px solid var(--teal); color:var(--teal); }
+  .hero-cta a.main { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .hero-cta a:hover { filter:brightness(1.08); }
+  footer { text-align:center; color:var(--dim); font-size:13px; padding:0 20px 30px; }
+  footer a { color:var(--teal); }
+</style>
+</head>
+<body>
+<header class="nx-top">
+  <div class="nx-wrap">
+    <a class="nx-brand" href="./"><img src="nexus-mark.png" width="32" alt=""><span>Kadena Quantum Vault</span></a>
+    <a class="nx-part" href="https://kadena.ws/">Part of Kadena Nexus</a>
+    <nav class="nx-nav"><a href="technical/">Technical note</a></nav>
+    <div class="nx-actions">
+      <div class="live" title="Nexus devnet"><i></i><span>devnet block</span> <b class="mono" id="height">–</b></div>
+      <button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button>
+    </div>
+  </div>
+</header>
+<div class="banner"><strong>Devnet test page.</strong> Test KDA only, on the private Nexus devnet. Experimental research code, not audited. Never type a recovery phrase here that protects real funds.</div>
+
+<div class="wrap">
+  <div class="hero">
+    <div class="eyebrow">Nexus Research · hash-based signatures</div>
+    <h1>A vault that only a <em>one-time, hash-based signature</em> can open</h1>
+    <p>Each withdrawal is signed in this browser with a quantum-safe one-time key and checked by a Pact contract on chain. No ordinary key can move the vault's funds.</p>
+    <div class="hero-cta">
+      <a class="main" href="technical/">Read the technical note and watch the demo &rarr;</a>
+    </div>
+    <ul class="chips">
+      <li class="chip">scheme <b>Winternitz, w = 16</b></li>
+      <li class="chip">hash <b>Blake2b-256</b></li>
+      <li class="chip">chains <b>64 + 3</b></li>
+      <li class="chip">signature <b>2,144 bytes</b></li>
+      <li class="chip">verify <b>≈ 12.5k gas</b></li>
+      <li class="chip">hard fork <b>none</b></li>
+    </ul>
+  </div>
+
+  <div class="cols">
+    <div class="col">
+      <section>
+        <h2><span class="n">1</span> Recovery phrase <span class="tag">stays in this tab</span></h2>
+        <p>All of the vault's keys come from these 24 words. They stay in this browser tab's memory and are never sent anywhere.</p>
+        <label for="phrase">24 words</label>
+        <textarea id="phrase" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button id="new-phrase" class="alt">Make a new test phrase</button>
+        <button id="open">Open vault</button>
+      </section>
+
+      <section>
+        <h2><span class="n">2</span> Vault <span class="tag">on chain</span></h2>
+        <p id="vault-hint">Enter a phrase and choose "Open vault".</p>
+        <dl id="vault-facts" hidden>
+          <dt>Balance</dt><dd class="big"><span id="v-balance">–</span> KDA</dd>
+          <dt>Current key</dt><dd id="v-counter">–</dd>
+          <dt>Vault id</dt><dd id="v-id">–</dd>
+          <dt>Coin account</dt><dd id="v-account">–</dd>
+          <dt>Key fingerprint</dt><dd id="v-fp">–</dd>
+        </dl>
+        <button id="create" hidden>Create this vault on the devnet</button>
+        <button id="refresh" class="alt" hidden>Refresh</button>
+      </section>
+
+      <section>
+        <h2><span class="n">3</span> Deposit test KDA</h2>
+        <p>Sends test KDA from the devnet's public test account into the vault.</p>
+        <label for="dep-amount">Amount (up to <span id="max-dep">10</span>)</label>
+        <input id="dep-amount" value="5" inputmode="decimal">
+        <button id="deposit" disabled>Deposit</button>
+      </section>
+
+      <section>
+        <h2><span class="n">4</span> Withdraw <span class="tag">one-time key</span></h2>
+        <p>Signed here with the vault's current one-time key. The signature fixes the recipient, the amount and the next key, so nobody who sees it can change anything.</p>
+        <div class="row">
+          <div><label for="w-recipient">Recipient (k: account)</label><input id="w-recipient" class="mono" autocomplete="off" spellcheck="false" placeholder="k:…"></div>
+          <div><label for="w-amount">Amount</label><input id="w-amount" value="1" inputmode="decimal"></div>
+        </div>
+        <button id="test-recipient" class="alt">Use a new test recipient</button>
+        <button id="withdraw" disabled>Sign and withdraw</button>
+        <p id="pending" class="note" hidden></p>
+        <button id="resend" class="alt" hidden>Send the signed withdrawal again</button>
+      </section>
+    </div>
+
+    <div class="col">
+      <section>
+        <h2>Signature anatomy <span class="tag" id="sig-tag">no signature yet</span></h2>
+        <p>67 hash chains, each 15 steps long. A signature reveals one point on every chain. The contract walks each chain to its end and compares the result with the vault's stored fingerprint.</p>
+        <div class="chains" id="chains" aria-hidden="true"></div>
+        <div class="legend"><span><i></i>64 message chains</span><span><i class="o"></i>3 checksum chains</span><span>fill = steps the signer walked, digit in hex</span></div>
+        <div class="kv" id="sig-facts" hidden>
+          <b>Message digest</b><span id="sig-digest"></span>
+          <b>Signer walked</b><span id="sig-signer"></span>
+          <b>Contract walks</b><span id="sig-verifier"></span>
+          <b>Next key</b><span id="sig-next"></span>
+        </div>
+        <details id="raw-box" hidden>
+          <summary>Raw request sent to the contract</summary>
+          <pre id="raw"></pre>
+        </details>
+      </section>
+
+      <section>
+        <h2>Activity <span class="tag">this session</span></h2>
+        <pre id="log">Loading…</pre>
+      </section>
+
+      <section>
+        <h2>Under the hood</h2>
+        <dl class="spec">
+          <dt>Contract</dt><dd id="spec-module">–</dd>
+          <dt>Network / chain</dt><dd id="spec-net">–</dd>
+          <dt>Hash steps to verify</dt><dd>≈ 505 average, 990 at most</dd>
+          <dt>Quantum security target</dt><dd>≈ 128 bits (design target)</dd>
+          <dt>Keys per vault</dt><dd>one per withdrawal, all from the phrase</dd>
+          <dt>Upgrades</dt><dd>none: the contract is locked</dd>
+        </dl>
+      </section>
+    </div>
+  </div>
+</div>
+<footer>Kadena Quantum Vault is a <a href="https://kadena.ws/research/">Nexus Research</a> study. Devnet only. <a href="technical/">Technical note</a> · <a href="https://kadena.ws/">Part of Kadena Nexus</a></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
