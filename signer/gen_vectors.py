@@ -16,7 +16,7 @@ import kqv  # noqa: E402
 TEST_PHRASE = " ".join(["abandon"] * 23 + ["art"])
 NETWORK = "development"
 CHAIN = "1"
-MODULE = "nexus-test.quantum-vault"
+MODULE = "nexus-test.quantum-vault-v2"
 ALICE_KEY = "a" * 64
 BOB_KEY = "b" * 64
 
@@ -25,8 +25,21 @@ def build() -> dict:
     v = kqv.Vault(TEST_PHRASE, NETWORK, CHAIN, MODULE)
     w0 = v.sign(0, "k:" + ALICE_KEY, "1.5")
     w1 = v.sign(1, "k:" + BOB_KEY, "0.250000000001")
+    # The same keys, signing the same withdrawal as it would be written for
+    # another deployment (other network, other module). The contract under
+    # test must reject both: its own digest starts with its own domain.
+    def foreign(domain):
+        digest = kqv.message_digest(domain, CHAIN, v.vault_id, 0, "k:" + ALICE_KEY, "1.5", v.fingerprint(1))
+        prefix = kqv.key_prefix(CHAIN, v.salt, 0)
+        ds = kqv.digits(digest)
+        return [kqv.walk_to(prefix, i, v._sk(0, i), ds[i]) for i in range(kqv.CHAINS)]
+
     return {
         "ns": "nexus-test",
+        "network": NETWORK,
+        "domain": v.domain,
+        "sig0-other-network": foreign(kqv.domain_of("mainnet01", MODULE)),
+        "sig0-other-module": foreign(kqv.domain_of(NETWORK, "nexus-other.quantum-vault-v2")),
         "ns-admin": {"keys": ["ns-admin-key"], "pred": "keys-all"},
         "funder": {"keys": ["funder-key"], "pred": "keys-all"},
         "alice": kqv.k_guard("k:" + ALICE_KEY),

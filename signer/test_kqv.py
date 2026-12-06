@@ -32,9 +32,9 @@ def _try_record(args):
 
 def accepted(v, counter, recipient, amount, next_fp, signature) -> bool:
     """What the contract's withdraw check would decide."""
-    digest = kqv.message_digest(v.chain_id, v.vault_id, counter, recipient, amount, next_fp)
+    digest = kqv.message_digest(v.domain, v.chain_id, v.vault_id, counter, recipient, amount, next_fp)
     return kqv.signature_fingerprint(
-        v.chain_id, v.salt, counter, digest, signature
+        v.domain, v.chain_id, v.salt, counter, digest, signature
     ) == v.fingerprint(counter)
 
 
@@ -96,6 +96,21 @@ class Signing(unittest.TestCase):
         with self.assertRaises(kqv.VaultError):
             accepted(v, 0, ALICE, "1.5", nf, sig[:66])
 
+    def test_signature_is_tied_to_network_and_module(self):
+        """The same keys and the same withdrawal, read under another deployment's
+        domain, must not verify: this is what the contract does on chain."""
+        v = self.v
+        w = v.sign(0, ALICE, "1.5")
+        self.assertEqual(v.domain, f"kqv2|{NET}|{MODULE}")
+        for domain in (kqv.domain_of("mainnet01", MODULE), kqv.domain_of(NET, "other.quantum-vault-v2")):
+            digest = kqv.message_digest(domain, v.chain_id, v.vault_id, 0, ALICE, "1.5", w["next-fingerprint"])
+            self.assertNotEqual(digest, w["digest"])
+            self.assertNotEqual(
+                kqv.signature_fingerprint(domain, v.chain_id, v.salt, 0, digest, w["signature"]), v.fingerprint(0))
+            self.assertNotEqual(
+                kqv.signature_fingerprint(domain, v.chain_id, v.salt, 0, w["digest"], w["signature"]), v.fingerprint(0))
+            self.assertNotEqual(kqv.vault_id_of(domain, v.chain_id, v.salt, v.fingerprint(0)), v.vault_id)
+
     def test_network_chain_module_and_vault_number_separate_keys(self):
         base = self.v
         for other in (
@@ -115,8 +130,8 @@ class Signing(unittest.TestCase):
     def test_signature_for_other_chain_rejected(self):
         # Same salt and key, different chain id in the hashes: must not verify.
         w = self.w
-        digest = kqv.message_digest("2", self.v.vault_id, 0, ALICE, "1.5", w["next-fingerprint"])
-        fp = kqv.signature_fingerprint("2", self.v.salt, 0, digest, w["signature"])
+        digest = kqv.message_digest(self.v.domain, "2", self.v.vault_id, 0, ALICE, "1.5", w["next-fingerprint"])
+        fp = kqv.signature_fingerprint(self.v.domain, "2", self.v.salt, 0, digest, w["signature"])
         self.assertNotEqual(fp, self.v.fingerprint(0))
 
     def test_key_chain(self):

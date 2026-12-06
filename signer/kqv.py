@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kadena Quantum Vault signing tool (kqv1).
+"""Kadena Quantum Vault signing tool (kqv2).
 
 Python 3.9+, standard library only. Research code, not audited.
 
@@ -27,7 +27,7 @@ import tempfile
 import time
 import unicodedata
 
-VERSION = "kqv1"
+VERSION = "kqv2"
 CHAINS = 67
 MSG_CHAINS = 64
 MAX_DIGIT = 15
@@ -64,12 +64,21 @@ def hash_to_int(h: str) -> int:
     return int.from_bytes(base64.urlsafe_b64decode(h + "=" * (-len(h) % 4)), "big")
 
 
+def domain_of(network_id: str, module: str) -> str:
+    """The contract's DOMAIN.
+
+    It starts the hashed string of every vault id, key fingerprint and
+    withdrawal digest, and so ties them to one network and one module.
+    """
+    return f"{VERSION}|{network_id}|{module}"
+
+
 def key_prefix(chain_id: str, salt: str, counter: int) -> str:
     return f"{VERSION}|{chain_id}|{salt}|{counter}|"
 
 
-def vault_id_of(chain_id: str, salt: str, fingerprint: str) -> str:
-    return ph(f"{VERSION}|vault|{chain_id}|{salt}|{fingerprint}")
+def vault_id_of(domain: str, chain_id: str, salt: str, fingerprint: str) -> str:
+    return ph(f"{domain}|vault|{chain_id}|{salt}|{fingerprint}")
 
 
 def amount_units(amount) -> int:
@@ -93,9 +102,9 @@ def amount_text(units: int) -> str:
     return f"{whole}.{str(frac).rjust(12, '0').rstrip('0') or '0'}"
 
 
-def message_digest(chain_id, vault_id, counter, recipient, amount, next_fp) -> str:
+def message_digest(domain, chain_id, vault_id, counter, recipient, amount, next_fp) -> str:
     return ph(
-        f"{VERSION}|withdraw|{chain_id}|{vault_id}|{counter}|{recipient}|"
+        f"{domain}|withdraw|{chain_id}|{vault_id}|{counter}|{recipient}|"
         f"{amount_units(amount)}|{next_fp}"
     )
 
@@ -123,11 +132,11 @@ def walk_to(prefix: str, i: int, x: str, stop: int) -> str:
     return x
 
 
-def fingerprint_of_ends(prefix: str, ends: list) -> str:
-    return ph(prefix + "pk|" + "".join(ends))
+def fingerprint_of_ends(domain: str, prefix: str, ends: list) -> str:
+    return ph(domain + "|" + prefix + "pk|" + "".join(ends))
 
 
-def signature_fingerprint(chain_id, salt, counter, digest, signature) -> str:
+def signature_fingerprint(domain, chain_id, salt, counter, digest, signature) -> str:
     """Mirror of the contract's signature-fingerprint."""
     if len(signature) != CHAINS:
         raise VaultError("Signature must have exactly 67 elements")
@@ -136,7 +145,7 @@ def signature_fingerprint(chain_id, salt, counter, digest, signature) -> str:
     prefix = key_prefix(chain_id, salt, counter)
     ds = digits(digest)
     return fingerprint_of_ends(
-        prefix, [walk(prefix, i, ds[i], signature[i]) for i in range(CHAINS)]
+        domain, prefix, [walk(prefix, i, ds[i], signature[i]) for i in range(CHAINS)]
     )
 
 
@@ -204,11 +213,12 @@ class Vault:
         self.network_id = network_id
         self.chain_id = chain_id
         self.module = module
+        self.domain = domain_of(network_id, module)
         self._secret = ph(
             f"{VERSION}|secret|{b64(seed)}|{network_id}|{chain_id}|{module}|{vault_number}"
         )
         self.salt = ph(f"{VERSION}|salt|{self._secret}")
-        self.vault_id = vault_id_of(chain_id, self.salt, self.fingerprint(0))
+        self.vault_id = vault_id_of(self.domain, chain_id, self.salt, self.fingerprint(0))
 
     def _sk(self, counter: int, i: int) -> str:
         return ph(f"{VERSION}|sk|{self._secret}|{counter}|{i}")
@@ -216,7 +226,7 @@ class Vault:
     def fingerprint(self, counter: int) -> str:
         prefix = key_prefix(self.chain_id, self.salt, counter)
         return fingerprint_of_ends(
-            prefix,
+            self.domain, prefix,
             [walk_to(prefix, i, self._sk(counter, i), MAX_DIGIT) for i in range(CHAINS)],
         )
 
@@ -229,7 +239,7 @@ class Vault:
         units = amount_units(amount)
         next_fp = self.fingerprint(counter + 1)
         digest = message_digest(
-            self.chain_id, self.vault_id, counter, recipient, amount, next_fp
+            self.domain, self.chain_id, self.vault_id, counter, recipient, amount, next_fp
         )
         prefix = key_prefix(self.chain_id, self.salt, counter)
         ds = digits(digest)
@@ -238,7 +248,7 @@ class Vault:
         ]
         # Never release a signature that the contract would reject.
         if signature_fingerprint(
-            self.chain_id, self.salt, counter, digest, signature
+            self.domain, self.chain_id, self.salt, counter, digest, signature
         ) != self.fingerprint(counter):
             raise VaultError("Internal error: signature does not verify")
         return {
@@ -398,7 +408,7 @@ def selftest() -> None:
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="Kadena Quantum Vault signing tool (kqv1)")
+    p = argparse.ArgumentParser(description="Kadena Quantum Vault signing tool (kqv2)")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("new-phrase")
     sub.add_parser("selftest")
@@ -406,7 +416,7 @@ def main(argv=None) -> int:
         s = sub.add_parser(name)
         s.add_argument("--network", required=True, help="network id: mainnet01, or development for a devnet")
         s.add_argument("--chain", required=True, help="chain id, e.g. 1")
-        s.add_argument("--module", required=True, help="e.g. n_abc.quantum-vault")
+        s.add_argument("--module", required=True, help="e.g. free.quantum-vault-v2")
         s.add_argument("--vault-number", type=int, default=0)
         s.add_argument("--phrase-file", help="file holding the phrase (else KQV_PHRASE or prompt)")
         if name == "sign":

@@ -19,7 +19,7 @@ Keep it on the devnet for now. No way was found to withdraw from an honestly cre
 
 ## Not changed, and why
 
-- **The contract.** No finding required a contract change to stop theft. Two improvements are planned for the mainnet candidate, which needs a new deployment anyway because the module is locked: bind a deployment name (network and module) into every hash, and rename `check-withdrawal` to say that it checks the signature only.
+- **The contract.** No finding required a contract change to stop theft. Two improvements were planned for the mainnet candidate, which needs a new deployment anyway because the module is locked. Both are done in `pact/quantum-vault-v2.pact` (December 6, 2026): the network id and module name are bound into every vault id, key fingerprint and withdrawal digest, and `check-withdrawal` is renamed `signature-valid`, with a description that says it checks the signature only.
 - **Storing old fingerprints on chain.** The review agreed it would not help: the key index is already part of every hash, and it would not stop two messages at the same index.
 
 ## Still open before any mainnet pilot

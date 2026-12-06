@@ -25,17 +25,22 @@
 (begin-tx "deploy vault")
 (env-sigs [{ "key": "ns-admin-key", "caps": [] }])
 (define-namespace "nexus-test" (read-keyset "ns-admin") (read-keyset "ns-admin"))
-(load "../pact/quantum-vault.pact")
+(load "../pact/quantum-vault-v2.pact")
 (commit-tx)
 (env-sigs [])
 
 ;; ------------------------------------------- hashing matches the signer
 (begin-tx "hashing rules")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 
 (expect "Pact hash anchor"
   "Mk3PAn3UowqTLEQfNlol6GsXPe-kuOWJSCU0cbgbcs8"
   (hash "hello"))
+
+(expect "the deployment name is what the signing tool expects"
+  { "version": "kqv2", "network": "development"
+  , "module": "nexus-test.quantum-vault-v2", "domain": (read-string "domain") }
+  (deployment))
 
 (expect "vault id matches the signing tool"
   (read-string "vault-id")
@@ -63,7 +68,7 @@
 
 ;; ---------------------------------------------------------- create vault
 (begin-tx "create vault")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 
 (expect-failure "salt must be a hash string"
   (create-vault "short" (read-string "fp0")))
@@ -84,7 +89,7 @@
 
 ;; ----------------------------------------------------------------- fund
 (begin-tx "fund vault")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (test-capability (coin.COINBASE))
 (coin.coinbase "funder" (read-keyset "funder") 100.0)
 
@@ -102,7 +107,7 @@
 
 ;; -------------------------------------------- nothing but the signature
 (begin-tx "attacks")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 
 ;; Every Ed25519 key in the test signs everything: still no access.
 (env-sigs
@@ -117,7 +122,7 @@
       (read-keyset "alice") 1.0)))
 
 (expect-failure "the module is locked" "locked"
-  (acquire-module-admin nexus-test.quantum-vault))
+  (acquire-module-admin nexus-test.quantum-vault-v2))
 
 (expect-failure "changed amount is rejected" "Invalid one-time signature"
   (withdraw (read-string "vault-id") (read-string "alice-account")
@@ -148,11 +153,19 @@
   (withdraw (read-string "vault-id") "alice"
     (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0")))
 
-(expect "check-withdrawal says yes to the real one" true
-  (check-withdrawal (read-string "vault-id") (read-string "alice-account")
+(expect-failure "a signature written for another network is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0-other-network")))
+
+(expect-failure "a signature written for another module is rejected" "Invalid one-time signature"
+  (withdraw (read-string "vault-id") (read-string "alice-account")
+    (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0-other-module")))
+
+(expect "signature-valid says yes to the real one" true
+  (signature-valid (read-string "vault-id") (read-string "alice-account")
     1.5 (read-string "fp1") (read-msg "sig0")))
-(expect "check-withdrawal says no to a changed one" false
-  (check-withdrawal (read-string "vault-id") (read-string "alice-account")
+(expect "signature-valid says no to a changed one" false
+  (signature-valid (read-string "vault-id") (read-string "alice-account")
     1.6 (read-string "fp1") (read-msg "sig0")))
 
 ;; Keep this one last: in the REPL a failed call does not undo its earlier
@@ -165,7 +178,7 @@
 ;; ------------------------------------------------- withdrawal 1 (key 0)
 ;; No signatures at all: the one-time signature is the only authority.
 (begin-tx "withdraw 1")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (env-sigs [])
 (env-gaslimit 150000)
 (env-gas 0)
@@ -183,7 +196,7 @@
 
 ;; ---------------------------------------------------------------- replay
 (begin-tx "replay")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 ; Right after the rotation the next key in this request equals the current
 ; key, so the contract stops it before it even looks at the signature.
 (expect-failure "a used signature cannot be replayed" "next key must differ"
@@ -193,7 +206,7 @@
 
 ;; ------------------------------------------------- withdrawal 2 (key 1)
 (begin-tx "withdraw 2")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (env-gas 0)
 (withdraw (read-string "vault-id") (read-string "bob-account")
   (read-keyset "bob") 0.250000000001 (read-string "fp2") (read-msg "sig1"))
@@ -210,7 +223,7 @@
 ;; Now the next key in the old request (key 1) no longer equals the current
 ;; key (key 2), so only the signature check stands between it and the funds.
 (begin-tx "replay after second rotation")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (expect-failure "withdrawal 1 cannot be replayed two keys later" "Invalid one-time signature"
   (withdraw (read-string "vault-id") (read-string "alice-account")
     (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0")))
@@ -224,16 +237,81 @@
 ;; ------------------------------------ a failed withdrawal leaves no trace
 ;; Its own transaction, rolled back by the failure the way the chain does it.
 (begin-tx "failed withdrawal")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (expect-failure "a withdrawal with a bad signature fails" "Invalid one-time signature"
   (withdraw (read-string "vault-id") (read-string "alice-account")
     (read-keyset "alice") 1.0 (read-string "fp1") (read-msg "sig1")))
 (rollback-tx)
 (begin-tx "state after the failure")
-(use nexus-test.quantum-vault)
+(use nexus-test.quantum-vault-v2)
 (expect "balance unchanged" 8.249999999999 (vault-balance (read-string "vault-id")))
 (expect "key unchanged" (read-string "fp2") (at "fingerprint" (get-vault (read-string "vault-id"))))
 (expect "alice unchanged" 1.5 (coin.get-balance (read-string "alice-account")))
 (commit-tx)
+
+;; ------------------------------------------- a second and third deployment
+;; The same source deployed under another name, and for another network.
+;; A vault registered there with the SAME salt and first key gets a different
+;; id, and a signature that the first deployment accepts is worth nothing.
+(begin-tx "deploy under another module name")
+(env-data
+  { "ns": "nexus-other", "network": "development"
+  , "ns-admin": { "keys": ["ns-admin-key"], "pred": "keys-all" } })
+(env-sigs [{ "key": "ns-admin-key", "caps": [] }])
+(define-namespace "nexus-other" (read-keyset "ns-admin") (read-keyset "ns-admin"))
+(load "../pact/quantum-vault-v2.pact")
+(commit-tx)
+
+(begin-tx "deploy for another network")
+(env-data
+  { "ns": "nexus-net", "network": "mainnet01"
+  , "ns-admin": { "keys": ["ns-admin-key"], "pred": "keys-all" } })
+(define-namespace "nexus-net" (read-keyset "ns-admin") (read-keyset "ns-admin"))
+(load "../pact/quantum-vault-v2.pact")
+(commit-tx)
+(env-sigs [])
+(load "vectors.repl")
+
+(begin-tx "other deployments")
+(expect "the other module knows its own name" "nexus-other.quantum-vault-v2"
+  (at "module" (nexus-other.quantum-vault-v2.deployment)))
+(expect "the other network is fixed in the module" "mainnet01"
+  (at "network" (nexus-net.quantum-vault-v2.deployment)))
+(expect "same salt and key, other module: different vault id" true
+  (!= (read-string "vault-id")
+      (nexus-other.quantum-vault-v2.vault-id-of (read-string "salt") (read-string "fp0"))))
+(expect "same salt and key, other network: different vault id" true
+  (!= (read-string "vault-id")
+      (nexus-net.quantum-vault-v2.vault-id-of (read-string "salt") (read-string "fp0"))))
+(expect "the digest differs under another module" true
+  (!= (read-string "digest0")
+      (nexus-other.quantum-vault-v2.message-digest (read-string "vault-id") 0
+        (read-string "alice-account") 1.5 (read-string "fp1"))))
+(expect "the digest differs under another network" true
+  (!= (read-string "digest0")
+      (nexus-net.quantum-vault-v2.message-digest (read-string "vault-id") 0
+        (read-string "alice-account") 1.5 (read-string "fp1"))))
+(expect "signature 0 does not give key 0 under another module" true
+  (!= (read-string "fp0")
+      (nexus-other.quantum-vault-v2.signature-fingerprint (read-string "salt") 0
+        (read-string "digest0") (read-msg "sig0"))))
+(expect "signature 0 does not give key 0 under another network" true
+  (!= (read-string "fp0")
+      (nexus-net.quantum-vault-v2.signature-fingerprint (read-string "salt") 0
+        (read-string "digest0") (read-msg "sig0"))))
+(commit-tx)
+
+;; A real replay attempt: the attacker registers the victim's salt and first
+;; key in the other deployment, funds that vault, and submits withdrawal 1.
+(begin-tx "replay into another deployment")
+(env-sigs [{ "key": "funder-key", "caps": [] }])
+(let ((other-id (at "vault-id"
+        (nexus-other.quantum-vault-v2.create-vault (read-string "salt") (read-string "fp0")))))
+  (expect-failure "withdrawal 1 cannot be replayed into another deployment"
+    "Invalid one-time signature"
+    (nexus-other.quantum-vault-v2.withdraw other-id (read-string "alice-account")
+      (read-keyset "alice") 1.5 (read-string "fp1") (read-msg "sig0"))))
+(commit-tx)
+(env-sigs [])
 
 (print "quantum-vault.repl finished")

@@ -14,7 +14,7 @@ It is meant as a bridge until Kadena's post-quantum fork, and complements that w
 | Path | What |
 |---|---|
 | `docs/design-note.md` | Exact message format, hashing rules, sizes, limits |
-| `pact/quantum-vault.pact` | The vault contract (locked, no upgrades) |
+| `pact/quantum-vault-v2.pact` | The vault contract (locked, no upgrades). Version kqv2: signatures are tied to one network and one module name |
 | `tests/quantum-vault.repl` | Contract tests, including signatures made by the signing tool |
 | `tests/vectors.repl` | Generated test signatures (public test phrase) |
 | `tests/deps/coin/` | Coin contract copies used only by the tests (from kadena-io/pact-5, BSD-3-Clause, Kadena LLC) |
@@ -36,8 +36,8 @@ After changing any hashing rule, regenerate the vectors: `python3 signer/gen_vec
 ```
 python3 signer/kqv.py selftest
 python3 signer/kqv.py new-phrase
-python3 signer/kqv.py init --network development --chain 1 --module <ns>.quantum-vault
-python3 signer/kqv.py sign --network development --chain 1 --module <ns>.quantum-vault \
+python3 signer/kqv.py init --network development --chain 1 --module <ns>.quantum-vault-v2
+python3 signer/kqv.py sign --network development --chain 1 --module <ns>.quantum-vault-v2 \
     --counter 0 --recipient k:<public key> --amount 1.5 --out req.json
 ```
 
@@ -57,7 +57,7 @@ The tool remembers which keys have signed (in `~/.kqv/`) and refuses to sign a s
 
 ## Devnet run (stage 3)
 
-`devnet/vault_devnet.py` deploys the contract on the Nexus devnet as `free.quantum-vault`, creates a throwaway vault, deposits test KDA, makes two withdrawals and reports gas and size. It uses only the devnet's public test account and throwaway keys.
+`devnet/vault_devnet.py` deploys the contract on the Nexus devnet as `free.quantum-vault-v2`, creates a throwaway vault, deposits test KDA, makes two withdrawals and reports gas and size. It uses only the devnet's public test account and throwaway keys.
 
 ```
 python3 devnet/make_bundle.py        # writes devnet/vault_devnet.zip

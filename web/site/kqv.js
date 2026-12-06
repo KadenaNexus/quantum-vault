@@ -1,8 +1,8 @@
-// Kadena Quantum Vault signing rules (kqv1) for the browser and Node.
+// Kadena Quantum Vault signing rules (kqv2) for the browser and Node.
 // Same rules as signer/kqv.py and pact/quantum-vault.pact; see docs/design-note.md.
 // Research code, not audited. No dependencies.
 
-export const VERSION = "kqv1";
+export const VERSION = "kqv2";
 export const CHAINS = 67;
 const MSG_CHAINS = 64;
 const MAX_DIGIT = 15;
@@ -104,8 +104,10 @@ export function hashToInt(h) {
   return n >> 2n; // 43 characters carry 258 bits; the last 2 are padding
 }
 
+/** The contract's DOMAIN: starts the hashed string of every vault id, key fingerprint and withdrawal digest. */
+export const domainOf = (networkId, module) => `${VERSION}|${networkId}|${module}`;
 export const keyPrefix = (chainId, salt, counter) => `${VERSION}|${chainId}|${salt}|${counter}|`;
-export const vaultIdOf = (chainId, salt, fp) => ph(`${VERSION}|vault|${chainId}|${salt}|${fp}`);
+export const vaultIdOf = (domain, chainId, salt, fp) => ph(`${domain}|vault|${chainId}|${salt}|${fp}`);
 
 export function amountUnits(amount) {
   const m = /^(\d{1,15})(?:\.(\d{1,12}))?$/.exec(String(amount).trim());
@@ -121,8 +123,8 @@ export function amountText(units) {
   return `${whole}.${frac || "0"}`;
 }
 
-export const messageDigest = (chainId, vaultId, counter, recipient, amount, nextFp) =>
-  ph(`${VERSION}|withdraw|${chainId}|${vaultId}|${counter}|${recipient}|${amountUnits(amount)}|${nextFp}`);
+export const messageDigest = (domain, chainId, vaultId, counter, recipient, amount, nextFp) =>
+  ph(`${domain}|withdraw|${chainId}|${vaultId}|${counter}|${recipient}|${amountUnits(amount)}|${nextFp}`);
 
 export function digits(digest) {
   const m = hashToInt(digest);
@@ -138,15 +140,15 @@ function walk(prefix, i, from, to, x) {
   return x;
 }
 
-const fingerprintOfEnds = (prefix, ends) => ph(prefix + "pk|" + ends.join(""));
+const fingerprintOfEnds = (domain, prefix, ends) => ph(domain + "|" + prefix + "pk|" + ends.join(""));
 
 /** Mirror of the contract's signature-fingerprint. */
-export function signatureFingerprint(chainId, salt, counter, digest, signature) {
+export function signatureFingerprint(domain, chainId, salt, counter, digest, signature) {
   if (signature.length !== CHAINS) throw new VaultError("Signature must have exactly 67 elements");
   if (!signature.every((x) => HASH_RE.test(x))) throw new VaultError("Bad signature element");
   const prefix = keyPrefix(chainId, salt, counter);
   const ds = digits(digest);
-  return fingerprintOfEnds(prefix, signature.map((x, i) => walk(prefix, i, ds[i], MAX_DIGIT, x)));
+  return fingerprintOfEnds(domain, prefix, signature.map((x, i) => walk(prefix, i, ds[i], MAX_DIGIT, x)));
 }
 
 // --------------------------------------------------- phrase and key derivation
@@ -200,10 +202,11 @@ export class Vault {
     v.networkId = networkId;
     v.chainId = chainId;
     v.module = module;
+    v.domain = domainOf(networkId, module);
     v._secret = ph(`${VERSION}|secret|${b64(seed)}|${networkId}|${chainId}|${module}|${vaultNumber}`);
     v.salt = ph(`${VERSION}|salt|${v._secret}`);
     v._fps = new Map();
-    v.vaultId = vaultIdOf(chainId, v.salt, v.fingerprint(0));
+    v.vaultId = vaultIdOf(v.domain, chainId, v.salt, v.fingerprint(0));
     return v;
   }
 
@@ -214,7 +217,7 @@ export class Vault {
       const prefix = keyPrefix(this.chainId, this.salt, counter);
       const ends = [];
       for (let i = 0; i < CHAINS; i++) ends.push(walk(prefix, i, 0, MAX_DIGIT, this._sk(counter, i)));
-      this._fps.set(counter, fingerprintOfEnds(prefix, ends));
+      this._fps.set(counter, fingerprintOfEnds(this.domain, prefix, ends));
     }
     return this._fps.get(counter);
   }
@@ -223,11 +226,11 @@ export class Vault {
   sign(counter, recipient, amount) {
     if (!K_ACCOUNT_RE.test(recipient)) throw new VaultError("Recipient must be a k: account (k: + 64 hex characters)");
     const nextFp = this.fingerprint(counter + 1);
-    const digest = messageDigest(this.chainId, this.vaultId, counter, recipient, amount, nextFp);
+    const digest = messageDigest(this.domain, this.chainId, this.vaultId, counter, recipient, amount, nextFp);
     const prefix = keyPrefix(this.chainId, this.salt, counter);
     const ds = digits(digest);
     const signature = ds.map((d, i) => walk(prefix, i, 0, d, this._sk(counter, i)));
-    if (signatureFingerprint(this.chainId, this.salt, counter, digest, signature) !== this.fingerprint(counter))
+    if (signatureFingerprint(this.domain, this.chainId, this.salt, counter, digest, signature) !== this.fingerprint(counter))
       throw new VaultError("Internal error: signature does not verify");
     return {
       "vault-id": this.vaultId, counter, recipient, amount: amountText(amountUnits(amount)),

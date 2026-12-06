@@ -9,5 +9,5 @@ with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(here, "vault_devnet.py"), "__main__.py")
     z.write(os.path.join(here, "..", "signer", "kqv.py"), "kqv.py")
     z.write(os.path.join(here, "..", "signer", "bip39_english.txt"), "bip39_english.txt")
-    z.write(os.path.join(here, "..", "pact", "quantum-vault.pact"), "quantum-vault.pact")
+    z.write(os.path.join(here, "..", "pact", "quantum-vault-v2.pact"), "quantum-vault-v2.pact")
 print(path)

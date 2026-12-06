@@ -4,7 +4,7 @@ For an outside Pact reviewer. Prepared December 5, 2026. Research code, not audi
 
 ## 1. What we are asking
 
-A review of one Pact module, `pact/quantum-vault.pact` (261 lines), before any mainnet pilot. The module is deployed **locked**: governance always fails, so a bug found later cannot be fixed. That is why the review comes first.
+A review of one Pact module, `pact/quantum-vault-v2.pact` (285 lines), before any mainnet pilot. The module is deployed **locked**: governance always fails, so a bug found later cannot be fixed. That is why the review comes first.
 
 The useful output is any of: a way to move vault funds without a valid one-time signature, a way to make a vault unusable, a mismatch between the module and the rules in `docs/design-note.md`, or a Pact behavior we have assumed wrongly.
 
@@ -25,7 +25,7 @@ It is meant as a bridge until the network's own post-quantum fork, and to comple
 | File | Why |
 |---|---|
 | `docs/design-note.md` | The exact formats: hash strings, digits, checksum, key derivation, limits |
-| `pact/quantum-vault.pact` | The module under review |
+| `pact/quantum-vault-v2.pact` | The module under review |
 | `tests/quantum-vault.repl` | Contract tests, using signatures made by the signing tool |
 | `signer/kqv.py` | Reference signing tool (Python, standard library only) |
 
@@ -68,7 +68,7 @@ Not checked: any Pact newer than what chainweb-node 3.2 ships, several withdrawa
 
 **Design**
 
-11. The signed digest binds the chain id but not the module name. A second deployment of the same code on the same chain would accept the same signatures for a vault with the same salt and first fingerprint. Our reading: no funds at risk, because that vault's coin account is a different principal, and the signing tools derive different keys per network and module name. We plan to bind a deployment name (set at deploy time) in the mainnet candidate. Is a `defconst` read from the deploy transaction's data the right way to do that?
+11. The network id and the module name are fixed at deployment as constants read from the deploy transaction's data (`NETWORK`, `MODULE_NAME`, `DOMAIN`), and `DOMAIN` starts every vault id, key fingerprint and withdrawal digest. It is left out of the per-step hashes to keep gas down. Is a `defconst` read from the deploy data a sound way to do this, and is binding at those three places enough?
 12. The module only rejects a next key equal to the current one. Reusing an older key is prevented by the signing tool, not by the contract. Is it worth storing history on chain to prevent it?
 13. The module is locked with `(enforce false ...)` in governance and lives in a namespace owned by an ordinary key. Anything that key could still do that affects the module or its table?
 
