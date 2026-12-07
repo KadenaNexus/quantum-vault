@@ -1,6 +1,6 @@
 # Mainnet pilot – December 7, 2026
 
-A small pilot of the vault on Kadena mainnet. One vault, 5 KDA, two withdrawals with two one-time keys. Experimental research; the contract has had no independent review.
+A small pilot of the vault on Kadena mainnet. One vault, 5 KDA, two withdrawals with two one-time keys. The contract has had no independent review yet.
 
 ## Transactions
 

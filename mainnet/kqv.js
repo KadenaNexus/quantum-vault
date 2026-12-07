@@ -1,6 +1,6 @@
 // Kadena Quantum Vault signing rules (kqv2) for the browser and Node.
 // Same rules as signer/kqv.py and pact/quantum-vault.pact; see docs/design-note.md.
-// Research code, not audited. No dependencies.
+// No independent audit yet. No dependencies.
 
 export const VERSION = "kqv2";
 export const CHAINS = 67;
