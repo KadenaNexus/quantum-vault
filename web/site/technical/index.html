@@ -66,8 +66,10 @@
   video, figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:12px; background:#000; }
   figure img { background:var(--panel); max-width:36rem; }
   figure.video { max-width:64rem; }
+  figure.wide img { max-width:100%; }
   figcaption { font-size:.88rem; color:var(--dim); margin-top:.6rem; }
 
+  h3 { margin:2.2rem 0 .6rem; font-size:1.12rem; color:var(--text); }
   pre { margin:1.2rem 0; padding:1rem 1.1rem; background:var(--field); border:1px solid var(--line); border-left:3px solid var(--teal); border-radius:8px; overflow-x:auto; font-size:.84rem; line-height:1.7; color:var(--text); }
   .table { overflow-x:auto; margin:1.2rem 0; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
   table { width:100%; border-collapse:collapse; font-size:.93rem; }
@@ -201,6 +203,33 @@ digest         = H(domain || "|withdraw|" || chain || "|" || vault_id || "|" || 
   </div>
   <p>The module on chain reports network <code>mainnet01</code> and its own name, its code matches <code>pact/quantum-vault-v2.pact</code> in the repository, and a trial upgrade is refused because the module is locked. After the first withdrawal, a trial run of the same signed request was refused. Gas on mainnet was in the same range as on the devnet.</p>
   <p>This is a pilot and nothing more: one vault, one user, a few KDA, and no independent review yet. It shows that the flow works on the live network. It does not show that the construction is safe to hold funds of value.</p>
+
+  <h3 id="challenge">Open target: try to break this vault</h3>
+  <figure class="wide">
+    <img src="open-target.jpg" width="1600" height="900" alt="Illustration of a vault door ringed by 67 hash chains, 64 message chains and 3 checksum chains, holding 3 KDA, next to the pilot vault's details: Winternitz one-time signature, Blake2b-256, Pact module free.quantum-vault-v2, mainnet01 chain 1, current key number 2.">
+    <figcaption>The pilot vault on mainnet. The ring shows the 67 hash chains of one signature: 64 for the message and 3 for the checksum.</figcaption>
+  </figure>
+  <p>The pilot vault stays on mainnet with 3 KDA in it, as an open target. Anyone may try to move those KDA without the recovery phrase. The question it puts on the table is simple: can a withdrawal be authorized by anything other than a valid, unused one-time signature? Classical attacks count as much as quantum ones.</p>
+  <div class="table">
+    <table>
+      <thead><tr><th>Target</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Network, chain, module</td><td class="num">mainnet01, chain 1, free.quantum-vault-v2</td></tr>
+        <tr><td>Vault ID</td><td class="num">TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo</td></tr>
+        <tr><td>Vault account</td><td class="num">c:SrNf9A9Gx9ET4z_ypoQ3V-W1_zly36KAkFexjmW62Ys</td></tr>
+        <tr><td>Salt</td><td class="num">YznK78xgYgTXF0EnQOOwvNZ98GQGWBTZQErLhkTqBrc</td></tr>
+        <tr><td>Current key number</td><td class="num">2</td></tr>
+        <tr><td>Current key fingerprint</td><td class="num">4aRW946a4CSOikq2Jt78zPI9VMlqVjuhrIk4CiEUELg</td></tr>
+        <tr><td>Balance</td><td class="num">3 KDA</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Everything an attacker would want is public: the contract source, the vault's state, and the two used signatures for keys 0 and 1, which sit in full in the two withdrawal transactions above. The live state can be read from any mainnet node with a local call on chain 1:</p>
+<pre>(free.quantum-vault-v2.get-vault "TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo")
+(free.quantum-vault-v2.vault-balance "TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo")
+(free.quantum-vault-v2.signature-valid vault-id recipient amount next-fingerprint signature)</pre>
+  <p>A break is any transaction that takes KDA out of the vault account without the phrase, or that makes <code>signature-valid</code> accept a signature the owner did not produce. Useful lines of attack include a forgery from the two published signatures, a second input to <code>hash</code> that collides in a chain step or in the fingerprint, a weakness in the checksum, a way around the vault account's guard, and a signature accepted across chains, modules or vaults.</p>
+  <p>The scope is this vault and this contract only. Nodes, wallets, this website and other people's funds are not part of it. If you find something, including a partial result or a flaw in the reasoning, please open an issue at <a href="https://github.com/KadenaNexus/quantum-vault/issues">github.com/KadenaNexus/quantum-vault</a>. The vault holding its 3 KDA is not evidence of safety: the amount is small and nobody has reviewed the construction independently. If the balance changes, this page will say so.</p>
 
   <h2><span class="n">07</span> Related one-time signature vaults</h2>
   <p>Opt-in vaults built on hash-based one-time signatures already exist on other chains. The Solana Winternitz Vault was published in January 2025 and the Kaspa One-Time Signature Chain (KOC) in December 2026. All three use the same building block, iterated hash chains, and differ mainly in how the verifier runs on chain and how the vault moves to its next key. The other two columns are taken from the public repositories as read on December 6, 2026.</p>

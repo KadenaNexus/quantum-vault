@@ -51,6 +51,7 @@ FILES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/technical/": ("technical/index.html", "text/html; charset=utf-8"),
          "/technical/page.js": ("technical/page.js", "text/javascript; charset=utf-8"),
          "/technical/poster.jpg": ("technical/poster.jpg", "image/jpeg"),
+         "/technical/open-target.jpg": ("technical/open-target.jpg", "image/jpeg"),
          "/technical/og.png": ("technical/og.png", "image/png"),
          "/technical/signature-anatomy.png": ("technical/signature-anatomy.png", "image/png"),
          "/technical/kadena-quantum-vault-devnet-demo.mp4": ("technical/kadena-quantum-vault-devnet-demo.mp4", "video/mp4")}

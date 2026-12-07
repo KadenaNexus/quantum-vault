@@ -10,7 +10,7 @@ with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(here, "setup_page.py"), "__main__.py")
     for name in ("index.html", "app.js", "theme.js", "kqv.js", "bip39_english.txt", "nexus-mark.png"):
         z.write(os.path.join(web, "site", name), "site/" + name)
-    for name in ("index.html", "page.js", "poster.jpg", "og.png", "signature-anatomy.png", "kadena-quantum-vault-devnet-demo.mp4"):
+    for name in ("index.html", "page.js", "poster.jpg", "open-target.jpg", "og.png", "signature-anatomy.png", "kadena-quantum-vault-devnet-demo.mp4"):
         z.write(os.path.join(web, "site", "technical", name), "site/technical/" + name)
     z.write(os.path.join(web, "server", "vault_gateway.py"), "server/vault_gateway.py")
 print(path)
