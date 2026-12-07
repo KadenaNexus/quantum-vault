@@ -48,3 +48,7 @@ Through the page in `mainnet/`, opened on the operator's own computer. For each 
 - One vault, one operator, one browser, a few KDA.
 - Recovery from the phrase in a fresh browser was tested against a stand-in node, not on mainnet.
 - The account that pays gas, like every ordinary Kadena account, still uses an Ed25519 key. The pilot is about the vault's own spending rule.
+
+## Open target
+
+The pilot vault stays on mainnet with 3 KDA as an open target: anyone may try to move the KDA without the recovery phrase. Vault ID `TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo`, account `c:SrNf9A9Gx9ET4z_ypoQ3V-W1_zly36KAkFexjmW62Ys`, salt `YznK78xgYgTXF0EnQOOwvNZ98GQGWBTZQErLhkTqBrc`, current key number 2, fingerprint `4aRW946a4CSOikq2Jt78zPI9VMlqVjuhrIk4CiEUELg`. The used signatures for keys 0 and 1 are in the two withdrawal transactions. Scope: this vault and this contract only. Findings, including partial ones, go to the repository's issues. The balance staying at 3 KDA is not evidence of safety.
