@@ -38,6 +38,8 @@
   @media (max-width:900px) { .nx-part { display:none; } }
   .nx-nav { display:flex; gap:1rem; min-width:0; overflow-x:auto; scrollbar-width:none; margin-left:auto; font-size:.9rem; }
   .nx-nav a { color:var(--teal); text-decoration:none; white-space:nowrap; }
+  .nx-buy { display:inline-flex; align-items:center; padding:.45rem .85rem; border-radius:8px; background:var(--orange); color:#fff; font-weight:700; font-size:.85rem; text-decoration:none; white-space:nowrap; }
+  .nx-buy:hover { filter:brightness(1.08); }
   .nx-actions { display:flex; align-items:center; gap:.6rem; flex-shrink:0; }
   .nx-actions button { margin:0; padding:.45rem .8rem; font:inherit; font-size:.85rem; font-weight:600; background:transparent; color:var(--text); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
   button:focus-visible, a:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
@@ -90,15 +92,15 @@
     <a class="nx-brand" href="/"><img src="/nexus-mark.png" width="32" alt=""><span>Kadena Quantum Vault</span></a>
     <a class="nx-part" href="https://kadena.ws/">Part of Kadena Nexus</a>
     <nav class="nx-nav"><a href="/">Devnet demo</a></nav>
-    <div class="nx-actions"><button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button></div>
+    <div class="nx-actions"><button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button><a class="nx-buy" href="https://www.gate.com/trade/KDA_USDT" target="_blank" rel="noopener noreferrer">Buy KDA</a></div>
   </div>
 </header>
-<div class="banner"><strong>Experimental research.</strong> Private Chainweb devnet, test KDA only. No independent audit yet. A mainnet release is planned in the next few days.</div>
+<div class="banner"><strong>Experimental research.</strong> No independent audit yet. A small mainnet pilot ran on December 7, 2026 (one vault, 5 KDA). The public demo runs on a private Chainweb devnet with test KDA only.</div>
 
 <article>
-  <div class="eyebrow">Kadena Nexus Research · December 5, 2026 · Technical note</div>
+  <div class="eyebrow">Kadena Nexus Research · December 5, 2026 · updated December 7 · Technical note</div>
   <h1>Kadena Quantum Vault: a <em>quantum-resistant</em> KDA vault, checked in Pact</h1>
-  <p class="lede">Kadena Nexus demonstrated an experimental <strong>quantum-resistant</strong> KDA vault. Withdrawals are authorized by a Winternitz one-time signature, a hash-based scheme, checked by a Pact smart contract. On our private Chainweb devnet, the vault released 1 test KDA and advanced from signing key 0 to signing key 1 in the same transaction. The experiment used Chainweb's existing Pact runtime and required no hard fork or new cryptographic opcode.</p>
+  <p class="lede">Kadena Nexus demonstrated an experimental <strong>quantum-resistant</strong> KDA vault. Withdrawals are authorized by a Winternitz one-time signature, a hash-based scheme, checked by a Pact smart contract. On our private Chainweb devnet, the vault released 1 test KDA and advanced from signing key 0 to signing key 1 in the same transaction. The experiment used Chainweb's existing Pact runtime and required no hard fork or new cryptographic opcode. On December 7, 2026, a small pilot repeated the flow on Kadena mainnet: one vault, 5 KDA, two withdrawals with two one-time keys (<a href="#mainnet">section 06</a>).</p>
   <div class="scope">
     <p><strong>Why "quantum-resistant".</strong> Ordinary Kadena accounts are protected by Ed25519, an elliptic-curve signature that a large enough quantum computer could break with Shor's algorithm. This vault does not use elliptic curves to authorize a withdrawal. It uses a hash-based signature, a family of schemes designed to resist quantum attacks, built here only from the Blake2b-256 hash function. The security level of the complete construction still needs independent cryptographic review, and the claim covers the vault's spending rule only.</p>
   </div>
@@ -131,13 +133,15 @@
   <h2><span class="n">04</span> The signature format</h2>
   <p>The prototype uses a Winternitz construction with base 16, Blake2b-256, and 67 hash chains. Each chain has 15 hash steps numbered 0 through 14. The signature contains one 32-byte value per chain, or 2,144 binary bytes before encoding. In the Pact request, each element is represented as 43 characters of unpadded base64url.</p>
   <p>The verifier handles hash values as text. In the formats below, <code>H</code> is the unpadded base64url representation of Blake2b-256 applied to a UTF-8 string. Integer fields are written in base 10. The amount is encoded in integral units of 10<sup>−12</sup> KDA after Pact validates its precision.</p>
-<pre>prefix(n)      = "kqv1|" || chain || "|" || salt || "|" || n || "|"
+<pre>domain         = "kqv2|" || network || "|" || module
+prefix(n)      = "kqv2|" || chain || "|" || salt || "|" || n || "|"
 step(n,i,j,x)  = H(prefix(n) || i || "|" || j || "|" || x)
-fingerprint(n) = H(prefix(n) || "pk|" || end[0] || ... || end[66])
-vault_id       = H("kqv1|vault|" || chain || "|" || salt || "|" || fingerprint(0))
-digest         = H("kqv1|withdraw|" || chain || "|" || vault_id || "|" || n
+fingerprint(n) = H(domain || "|" || prefix(n) || "pk|" || end[0] || ... || end[66])
+vault_id       = H(domain || "|vault|" || chain || "|" || salt || "|" || fingerprint(0))
+digest         = H(domain || "|withdraw|" || chain || "|" || vault_id || "|" || n
                  || "|" || recipient || "|" || units || "|" || next_fingerprint)</pre>
   <p>Here <code>n</code> is the current key index, <code>i</code> identifies a chain, <code>j</code> identifies a hash step, <code>x</code> is the current chain value, and <code>end[i]</code> is the endpoint of chain <code>i</code>.</p>
+  <p>These are the formats of the current contract, <code>quantum-vault-v2</code> (scheme tag <code>kqv2</code>). <code>network</code> is the network ID, for example <code>mainnet01</code>, and <code>module</code> is the contract's full name. A Pact module cannot read either value while it runs, so both are fixed in the module at deployment and start every vault ID, key fingerprint and withdrawal digest. A signature made for one deployment is refused by any other. The domain is left out of the several hundred step hashes on purpose: including it there raised gas by about half in our tests. The first version, shown in the recording, used the same formats without the domain.</p>
   <p>Pact interprets the decoded digest as an unsigned big-endian integer and takes its 64 hexadecimal digits least significant first. The verifier appends three checksum digits, also least significant first, encoding the sum of <code>15 − digit</code> over the 64 message digits. The checksum ranges from 0 to 960. For a digit <code>d</code>, the signer reveals the value after <code>d</code> steps and the verifier applies the remaining <code>15 − d</code> steps. When <code>d = 15</code>, the revealed value is already the endpoint. Pact hashes the 67 endpoints to reconstruct the stored fingerprint.</p>
   <figure>
     <img src="signature-anatomy.png" width="582" height="516" alt="Grid of 67 hash chains from the recorded withdrawal, each showing its hexadecimal digit, with the three checksum chains highlighted, followed by the message digest and the step counts for signer and contract.">
@@ -151,7 +155,7 @@ digest         = H("kqv1|withdraw|" || chain || "|" || vault_id || "|" || n
       <thead><tr><th>Recorded withdrawal</th><th>Result</th></tr></thead>
       <tbody>
         <tr><td>Network and chain</td><td class="num">development, chain 0</td></tr>
-        <tr><td>Pact module</td><td class="num">free.quantum-vault</td></tr>
+        <tr><td>Pact module</td><td class="num">free.quantum-vault (first version)</td></tr>
         <tr><td>Confirmed block shown in demo</td><td class="num">171879</td></tr>
         <tr><td>Vault balance</td><td class="num">5 → 4 test KDA</td></tr>
         <tr><td>Signing key index</td><td class="num">0 → 1</td></tr>
@@ -164,38 +168,72 @@ digest         = H("kqv1|withdraw|" || chain || "|" || vault_id || "|" || n
   </div>
   <p>In separate scripted runs on the same private devnet (Community Edition Chainweb Node 3.2), the first recorded 26 passing checks and the latest, on December 5, 2026 (blocks 171463–171480), recorded <strong>33 passing checks</strong>. These covered successful withdrawals, rejection of attempts to alter the signed amount or recipient, rejection of damaged signatures and replayed withdrawals, and rejection of a direct debit without the vault capability. They also covered a validly signed withdrawal that failed for lack of funds: the vault's key and balances were unchanged, and the same signed request succeeded after a top-up. Across the two scripted runs, withdrawals used <strong>11,267–12,890 gas</strong>. Gas varies with the signed message and execution path. The figures describe individual devnet transactions.</p>
 
-  <h2><span class="n">06</span> Related one-time signature vaults</h2>
+  <p>The current contract, <code>free.quantum-vault-v2</code>, ran the same scripted checks on the devnet on December 7, 2026 (blocks 187573–187592): <strong>36 passing checks</strong>, now including the rejection of a signature written for another network and of one written for another contract name. Deployment used 12,795 gas and the three withdrawals 10,649, 13,547 and 12,260 gas.</p>
+
+  <h2 id="mainnet"><span class="n">06</span> Mainnet pilot, December 7, 2026</h2>
+  <p>After the devnet run, the same contract source was deployed on Kadena mainnet, chain 1, as <code>free.quantum-vault-v2</code>. One vault was created, funded with 5 KDA, and two withdrawals of 1 KDA each were made with one-time keys 0 and 1. Every transaction was signed in a browser wallet by the account that paid the gas. That key had permission to pay gas only; the withdrawals were authorized by the one-time signatures.</p>
+  <div class="table">
+    <table>
+      <thead><tr><th>Step</th><th>Block</th><th>Gas</th><th>Transaction</th></tr></thead>
+      <tbody>
+        <tr><td>Deploy the contract</td><td class="num">7470400</td><td class="num">12,638</td><td><a href="https://kadenascan.com/transactions/UD-RPDtLPJ3OPA4kg8Bq0Tb0kIg7nDGrUWc_5QMR3w4">UD-RPDt…R3w4</a></td></tr>
+        <tr><td>Create the vault</td><td class="num">7470415</td><td class="num">213</td><td><a href="https://kadenascan.com/transactions/j6f4NXVrtXT1qyeJqoPCZKtyvn6SOEAmiOAPhTnjS0M">j6f4NXVr…jS0M</a></td></tr>
+        <tr><td>Deposit 5 KDA</td><td class="num">7470421</td><td class="num">273</td><td><a href="https://kadenascan.com/transactions/fDzRyxAiFCff5ezd2wpkXNcKsottOi4QL0GsW1qia88">fDzRyxAi…ia88</a></td></tr>
+        <tr><td>Withdraw 1 KDA, one-time key 0</td><td class="num">7470425</td><td class="num">12,585</td><td><a href="https://kadenascan.com/transactions/imbgWh-mMMMw-7eUv4wLkWJtNXcGo4x9xwDxNvZGnBM">imbgWh-m…GnBM</a></td></tr>
+        <tr><td>Withdraw 1 KDA, one-time key 1</td><td class="num">7470431</td><td class="num">13,548</td><td><a href="https://kadenascan.com/transactions/tx7gkiRjunHr9QBNAWSa0ufxLl3TzJHKfmlluhyWkTk">tx7gkiRj…WkTk</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table">
+    <table>
+      <thead><tr><th>On mainnet</th><th>Value</th></tr></thead>
+      <tbody>
+        <tr><td>Network and chain</td><td class="num">mainnet01, chain 1</td></tr>
+        <tr><td>Pact module</td><td class="num">free.quantum-vault-v2</td></tr>
+        <tr><td>Module hash</td><td class="num">AWjwOnxmPuzZb0vlF0ypTHov6H-osQBQMfOJoNKH-X4</td></tr>
+        <tr><td>Pilot vault ID</td><td class="num">TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo</td></tr>
+        <tr><td>Vault account</td><td class="num">c:SrNf9A9Gx9ET4z_ypoQ3V-W1_zly36KAkFexjmW62Ys</td></tr>
+        <tr><td>Vault after the pilot</td><td class="num">3 KDA, next key number 2</td></tr>
+        <tr><td>Signing time in the browser</td><td class="num">118 ms and 73 ms</td></tr>
+        <tr><td>Total fees for all five transactions</td><td class="num">0.039 KDA</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The module on chain reports network <code>mainnet01</code> and its own name, its code matches <code>pact/quantum-vault-v2.pact</code> in the repository, and a trial upgrade is refused because the module is locked. After the first withdrawal, a trial run of the same signed request was refused. Gas on mainnet was in the same range as on the devnet.</p>
+  <p>This is a pilot and nothing more: one vault, one user, a few KDA, and no independent review yet. It shows that the flow works on the live network. It does not show that the construction is safe to hold funds of value.</p>
+
+  <h2><span class="n">07</span> Related one-time signature vaults</h2>
   <p>Opt-in vaults built on hash-based one-time signatures already exist on other chains. The Solana Winternitz Vault was published in January 2025 and the Kaspa One-Time Signature Chain (KOC) in December 2026. All three use the same building block, iterated hash chains, and differ mainly in how the verifier runs on chain and how the vault moves to its next key. The other two columns are taken from the public repositories as read on December 6, 2026.</p>
   <div class="table cmp">
     <table>
       <thead><tr><th>Parameter</th><th>Kadena Quantum Vault</th><th>Solana Winternitz Vault</th><th>Kaspa KOC</th></tr></thead>
       <tbody>
-        <tr><td>Verifier</td><td>Pact 5 module, <code>free.quantum-vault</code></td><td>Solana program (Rust, pinocchio)</td><td>Covenant script (Argent compiled to Silverscript)</td></tr>
+        <tr><td>Verifier</td><td>Pact 5 module, <code>free.quantum-vault-v2</code></td><td>Solana program (Rust, pinocchio)</td><td>Covenant script (Argent compiled to Silverscript)</td></tr>
         <tr><td>Hash function</td><td>Blake2b-256 (Pact <code>hash</code>)</td><td>Keccak256 truncated to 224 bits</td><td>BLAKE3</td></tr>
         <tr><td>Chain value size</td><td>32 bytes</td><td>28 bytes</td><td>32 bytes</td></tr>
         <tr><td>Digit width</td><td>4 bits (w = 16), up to 15 steps</td><td>8 bits (w = 256), up to 255 steps</td><td>4 bits (w = 16), up to 15 steps</td></tr>
         <tr><td>Chains</td><td>64 message + 3 checksum</td><td>32 message</td><td>64 message, digit sum fixed at 480 by grinding a 32-byte salt</td></tr>
         <tr><td>Signature size</td><td>2,144 bytes (67 × 32)</td><td>896 bytes (32 × 28)</td><td>2,080 bytes (64 × 32 + salt)</td></tr>
-        <tr><td>Signed message</td><td>chain ID, vault ID, counter, recipient, amount, next key fingerprint</td><td>amount, split account, refund account</td><td>KOC1: outpoint, payee, change. KOC2: payment intent bound to covenant ID and current guard</td></tr>
+        <tr><td>Signed message</td><td>network ID, module name, chain ID, vault ID, counter, recipient, amount, next key fingerprint</td><td>amount, split account, refund account</td><td>KOC1: outpoint, payee, change. KOC2: payment intent bound to covenant ID and current guard</td></tr>
         <tr><td>Public key on chain</td><td>one 32-byte fingerprint in a table row</td><td>Merkle root of the public key as the PDA seed</td><td>32-byte guard committing to the current key and the next guard</td></tr>
         <tr><td>Key rotation</td><td>same vault and address; the next fingerprint is signed and written in the withdrawal transaction</td><td>vault closes on every spend; funds move to a split and a refund account, which can be new vaults</td><td>each spend opens one link of a guard chain and installs the next guard</td></tr>
         <tr><td>Partial withdrawal</td><td>yes, the balance stays in the vault</td><td>through split and refund</td><td>yes, change stays under the next key</td></tr>
         <tr><td>Receiving funds</td><td>plain <code>coin.transfer</code> to the vault's <code>c:</code> account, no key used</td><td>transfer to the vault PDA</td><td>KOC2: covenant deposit, or an Inbox address with a sponsored sweep</td></tr>
-        <tr><td>Measured cost</td><td>11,267–13,516 gas, 4,443-byte transaction</td><td>built to fit Solana's compute and instruction limits</td><td>KOC1 input script 8,711 bytes, 178,511 VM units</td></tr>
-        <tr><td>Where it was run</td><td>private Chainweb devnet (CE node 3.2)</td><td>program tests in the repository</td><td>local execution in Rusty Kaspa's VM</td></tr>
+        <tr><td>Measured cost</td><td>10,649–13,548 gas, about 4,450-byte transaction</td><td>built to fit Solana's compute and instruction limits</td><td>KOC1 input script 8,711 bytes, 178,511 VM units</td></tr>
+        <tr><td>Where it was run</td><td>private Chainweb devnet (CE node 3.2) and a small mainnet pilot</td><td>program tests in the repository</td><td>local execution in Rusty Kaspa's VM</td></tr>
         <tr><td>Stated status</td><td>experimental, not audited</td><td>use at your own risk</td><td>experimental, needs independent audit</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Smaller signatures on Solana come from wider digits and shorter hash values, at the price of longer chains to walk. Kaspa removes the checksum chains by requiring a fixed digit sum, which costs the signer extra hashing to find a salt. This experiment keeps the textbook layout of message chains plus checksum chains, because Pact gas on the devnet left room for it and it is the layout reviewers already know from the literature.</p>
+  <p>Smaller signatures on Solana come from wider digits and shorter hash values, at the price of longer chains to walk. Kaspa removes the checksum chains by requiring a fixed digit sum, which costs the signer extra hashing to find a salt. This experiment keeps the textbook layout of message chains plus checksum chains, because Pact gas left room for it and it is the layout reviewers already know from the literature.</p>
 
-  <h2><span class="n">07</span> What still needs review</h2>
+  <h2><span class="n">08</span> What still needs review</h2>
   <p>Each one-time key may sign only <strong>one distinct withdrawal</strong>. A retry must reuse the same signed request. On-chain key rotation protects against replay after confirmation. The signing tool also has to keep a durable record before releasing a signature, including when submission fails, a process crashes, or an old backup is restored. Browser and CLI histories are independent, so the experiment uses one authoritative signer per vault.</p>
-  <p>The existing on-chain digest includes the chain ID and vault ID. The current tools additionally separate key derivation by network and module name. Before a funded pilot, we want reviewers to evaluate that separation, the complete signature construction, browser signing-state behavior, and the coin guard and rollback semantics on the intended mainnet runtime. A validated mainnet round trip would be a separate milestone.</p>
+  <p>The on-chain digest now includes the network ID, the module name, the chain ID and the vault ID, and the tools separate key derivation the same way. The mainnet pilot was run with a few KDA before any independent review. Before the vault is used for funds of value, we want reviewers to evaluate the complete signature construction, the way the deployment name is fixed in the module, browser signing-state behavior, and the coin guard and rollback semantics.</p>
   <p>Kadena Nexus welcomes review from Pact developers and cryptographers. The implementation and review package are in the <a href="https://github.com/KadenaNexus/quantum-vault">public repository</a>.</p>
   <a class="cta" href="/">View the devnet demo</a>
 
-  <h2><span class="n">08</span> Technical references</h2>
+  <h2><span class="n">09</span> Technical references</h2>
   <ul>
     <li><a href="https://kda-chain.org/docs/pact-5/general/hash">Pact 5 hash function</a></li>
     <li><a href="https://www.rfc-editor.org/rfc/rfc8391.html">RFC 8391, XMSS and WOTS+ background</a></li>

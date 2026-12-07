@@ -23,7 +23,7 @@ assert.equal(kqv.amountText(1n), "0.000000000001");
 for (const bad of ["0", "-1", "0.0000000000001", "abc", "1e3", "1.00000000000000000000000000001", "+1", "1.", ".5", "NaN"]) assert.throws(() => kqv.amountUnits(bad));
 
 const t0 = Date.now();
-const vault = await kqv.Vault.create(words, PHRASE, "development", "1", "nexus-test.quantum-vault");
+const vault = await kqv.Vault.create(words, PHRASE, "development", "1", "nexus-test.quantum-vault-v2");
 assert.equal(vault.salt, v.salt);
 assert.equal(vault.vaultId, v["vault-id"]);
 assert.equal(vault.fingerprint(0), v.fp0);
@@ -41,7 +41,7 @@ console.log(`vault + 2 signatures in ${Date.now() - t0} ms`);
 
 // long inputs (multi-block) agree with Python through the fingerprint check above;
 // a changed message must not verify
-const fp = kqv.signatureFingerprint("1", vault.salt, 0, kqv.messageDigest("1", vault.vaultId, 0, v["alice-account"], "1.6", w0["next-fingerprint"]), w0.signature);
+const fp = kqv.signatureFingerprint(vault.domain, "1", vault.salt, 0, kqv.messageDigest(vault.domain, "1", vault.vaultId, 0, v["alice-account"], "1.6", w0["next-fingerprint"]), w0.signature);
 assert.notEqual(fp, vault.fingerprint(0));
 
 const p = await kqv.newPhrase(words);
@@ -50,7 +50,7 @@ assert.equal(await kqv.checkPhrase(words, p), p);
 await assert.rejects(kqv.checkPhrase(words, PHRASE.replace(/art$/, "zoo")));
 await assert.rejects(kqv.checkPhrase(words, "abandon abandon"));
 for (const bad of ["alice", "k:abc", "k:" + "A".repeat(64), "c:" + "a".repeat(43), "r:some.keyset"]) assert.throws(() => vault.sign(0, bad, "1"));
-const other = await kqv.Vault.create(words, PHRASE, "mainnet01", "1", "nexus-test.quantum-vault");
+const other = await kqv.Vault.create(words, PHRASE, "mainnet01", "1", "nexus-test.quantum-vault-v2");
 assert.notEqual(other.salt, vault.salt);
 assert.notEqual(other.fingerprint(0), vault.fingerprint(0));
 assert.equal(vault.sign(0, v["alice-account"], "2").amount, "2.0");

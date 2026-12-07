@@ -20,7 +20,7 @@ import nacl.signing
 NODE_URL = os.environ.get("VAULT_PAGE_NODE", "http://localhost:8080")
 NET = "development"
 CHAIN = os.environ.get("VAULT_PAGE_CHAIN", "0")
-MODULE = os.environ.get("VAULT_PAGE_MODULE", "free.quantum-vault")
+MODULE = os.environ.get("VAULT_PAGE_MODULE", "free.quantum-vault-v2")
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("VAULT_PAGE_PORT", "4071"))
 SITE = os.environ.get("VAULT_PAGE_SITE", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site"))

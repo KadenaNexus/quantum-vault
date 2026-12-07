@@ -34,6 +34,25 @@ Same script after the signing-tool fixes, with one added scenario. The contract 
 
 After the failed withdrawal the vault was still on key 2 and both balances were unchanged. After the top-up the same signed request moved the vault to key 3.
 
+## Run 3 – December 7, 2026: 36 of 36 checks (contract kqv2)
+
+The changed contract, `free.quantum-vault-v2`, which fixes the network ID and its own name inside the module and starts every vault ID, key fingerprint and withdrawal digest with them. Module hash on the devnet `db-8RD3WPWsaikKITyYAycjCtz3-wRTnIjAeuyMwgrs`.
+
+| Step | Block | Gas |
+|---|---|---|
+| Deploy | 187573 | 12,795 |
+| Second load refused | 187575 | – |
+| Create vault | 187576 | 212 |
+| Deposit 5 KDA | 187580 | 269 |
+| Withdrawal 1 (1.5 KDA, key 0) | 187582 | 10,649 |
+| Replay refused | 187584 | – |
+| Withdrawal 2 (0.250000000001 KDA, key 1) | 187586 | 13,547 |
+| Validly signed withdrawal of 10 KDA fails, "Insufficient funds" | 187588 | – |
+| Top up 10 KDA | 187590 | 272 |
+| The same signed withdrawal succeeds (key 2) | 187592 | 12,260 |
+
+New in this run: the contract reported `kqv2|development|free.quantum-vault-v2`, and dry runs of a signature written for another network (`mainnet01`) and of one written for another module name were both refused with "Invalid one-time signature". Withdrawal transactions were 4,455 to 4,465 bytes.
+
 ## Recorded browser withdrawal
 
 A separate withdrawal made through the demo page, shown in the recording on the technical note: block 171879, 13,516 gas, 4,443 bytes, key 0 to key 1, balance 5 to 4 test KDA.

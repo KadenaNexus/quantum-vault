@@ -1,4 +1,4 @@
-;; Kadena Quantum Vault (kqv1)
+;; Kadena Quantum Vault (kqv2)
 ;;
 ;; A vault whose KDA moves only with a hash-based one-time signature
 ;; (Winternitz, w = 16, Blake2b-256 through Pact's built-in `hash`),
@@ -6,11 +6,14 @@
 ;;
 ;; Research code. Not audited. Devnet first. See docs/design-note.md.
 ;;
-;; Deploy with {"ns": "<namespace>"} in the transaction data.
+;; Deploy with {"ns": "<namespace>", "network": "<network id>"} in the
+;; transaction data. The network id must be the id of the network the
+;; module is deployed on (mainnet01, development, ...). Both values are
+;; fixed in the module at deployment and become part of every hash.
 
 (namespace (read-string "ns"))
 
-(module quantum-vault GOVERNANCE
+(module quantum-vault-v2 GOVERNANCE
 
   @doc "Kadena Quantum Vault: KDA released only by a Winternitz one-time \
        \signature checked on-chain. Locked: this module cannot be upgraded."
@@ -22,14 +25,26 @@
   ;; ------------------------------------------------------------------
 
   (defcap GOVERNANCE:bool ()
-    (enforce false "quantum-vault is locked and cannot be upgraded"))
+    (enforce false "quantum-vault-v2 is locked and cannot be upgraded"))
 
   ;; ------------------------------------------------------------------
   ;; Constants
   ;; ------------------------------------------------------------------
 
-  (defconst VERSION:string "kqv1"
-    "Domain tag. Starts every hashed string. A redeployed version must change it.")
+  (defconst VERSION:string "kqv2"
+    "Scheme tag. A changed hashing rule must change it.")
+
+  (defconst NETWORK:string (read-string "network")
+    "Network id given at deployment, for example mainnet01. A Pact module \
+    \cannot read the network id at run time, so it is fixed here.")
+
+  (defconst MODULE_NAME:string (format "{}.quantum-vault-v2" [(read-string "ns")])
+    "Full name of this module, fixed at deployment.")
+
+  (defconst DOMAIN:string (concat [VERSION "|" NETWORK "|" MODULE_NAME])
+    "Starts the hashed string of every vault id, key fingerprint and \
+    \withdrawal digest. It ties them to this network and this module, so \
+    \a signature made for one deployment means nothing to another.")
 
   (defconst HASH_LEN:integer 43
     "Length of a Pact hash string: Blake2b-256 as unpadded base64url.")
@@ -98,12 +113,15 @@
       (format "{} must be base64url" [label])))
 
   (defun key-prefix:string (salt:string counter:integer)
-    @doc "Start of every hashed string that belongs to one one-time key."
+    @doc "Start of every hash-chain step of one one-time key. Kept short on \
+         \purpose: a withdrawal hashes it several hundred times. The network \
+         \and module are bound once per key (the fingerprint), once per \
+         \vault (its id) and once per withdrawal (the digest)."
     (concat [VERSION "|" (chain-id) "|" salt "|" (int-to-str 10 counter) "|"]))
 
   (defun vault-id-of:string (salt:string fingerprint:string)
     @doc "A vault's id is fixed by its salt and its first key fingerprint."
-    (hash (concat [VERSION "|vault|" (chain-id) "|" salt "|" fingerprint])))
+    (hash (concat [DOMAIN "|vault|" (chain-id) "|" salt "|" fingerprint])))
 
   (defun message-digest:string
     ( vault-id:string
@@ -111,11 +129,11 @@
       recipient:string
       amount:decimal
       next-fingerprint:string )
-    @doc "The digest a withdrawal signature signs. It fixes the chain, the \
-         \vault, the key index, the recipient, the amount (in smallest \
-         \units) and the next key."
+    @doc "The digest a withdrawal signature signs. It fixes the network, \
+         \the module, the chain, the vault, the key index, the recipient, \
+         \the amount (in smallest units) and the next key."
     (hash (concat
-      [ VERSION "|withdraw|" (chain-id) "|" vault-id "|"
+      [ DOMAIN "|withdraw|" (chain-id) "|" vault-id "|"
         (int-to-str 10 counter) "|" recipient "|"
         (int-to-str 10 (floor (* amount UNITS))) "|" next-fingerprint ])))
 
@@ -157,7 +175,7 @@
             (lambda (i:integer)
               (chain-end prefix i (at i ds) (at i signature)))
             CHAIN_INDEXES)) )
-      (hash (concat (+ [prefix "pk|"] ends)))))
+      (hash (concat (+ [DOMAIN "|" prefix "pk|"] ends)))))
 
   ;; ------------------------------------------------------------------
   ;; Vault lifecycle
@@ -232,6 +250,11 @@
   ;; Read-only helpers (for /local calls)
   ;; ------------------------------------------------------------------
 
+  (defun deployment:object ()
+    @doc "The network id and module name fixed at deployment. Check it \
+         \after deploying: a wrong value cannot be corrected."
+    { "version": VERSION, "network": NETWORK, "module": MODULE_NAME, "domain": DOMAIN })
+
   (defun get-vault:object{vault} (vault-id:string)
     (read vaults vault-id))
 
@@ -240,14 +263,15 @@
     (with-read vaults vault-id { "account" := account }
       (coin.get-balance account)))
 
-  (defun check-withdrawal:bool
+  (defun signature-valid:bool
     ( vault-id:string
       recipient:string
       amount:decimal
       next-fingerprint:string
       signature:[string] )
-    @doc "True if SIGNATURE would be accepted by `withdraw` right now. \
-         \Moves nothing. Use it in a /local call before broadcasting."
+    @doc "True if SIGNATURE is a valid one-time signature, by the vault's \
+         \current key, over this withdrawal. It checks the signature only: \
+         \not the balance, the amount rules or the recipient. Moves nothing."
     (with-read vaults vault-id
       { "salt" := salt
       , "fingerprint" := fingerprint

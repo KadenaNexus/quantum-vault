@@ -21,7 +21,7 @@ import kqv  # noqa: E402
 CHROME = os.environ.get("CHROME_BIN", "/usr/bin/google-chrome")
 PORT = "4981"
 PHRASE = " ".join(["abandon"] * 23 + ["art"])   # public test phrase
-NET, CHAIN, MODULE = "development", "0", "free.quantum-vault"
+NET, CHAIN, MODULE = "development", "0", "free.quantum-vault-v2"
 
 
 async def run():

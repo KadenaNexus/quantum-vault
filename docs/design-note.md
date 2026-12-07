@@ -1,6 +1,6 @@
-# Kadena Quantum Vault – design note (kqv1)
+# Kadena Quantum Vault – design note (kqv2)
 
-Nexus Research study. Status: stage 1 (design) and stage 2 (contract, tests, signing tool) drafted, December 5, 2026. Not audited. Not deployed. Devnet first.
+Nexus Research study. Version kqv2, December 6, 2026: the network id and the module name are now part of every vault id, key fingerprint and withdrawal digest (section 9). Version kqv1 is the one recorded on the devnet on December 5; see `docs/devnet-runs.md`. Not audited. Devnet first.
 
 ## 1. What it is
 
@@ -22,7 +22,7 @@ It is a bridge. When the post-quantum fork arrives, holders move to native post-
 | Public key on chain | one 43-character fingerprint per vault |
 | Security target | about 128 bits against a quantum attacker (Grover on a 256-bit hash). This is a design target. It has not been confirmed by a cryptographic review of the complete scheme |
 
-Gas in the Pact 5.4 REPL (table gas model): 12,426 for a first withdrawal to a new account and 11,461 for a second one, against a 150,000 limit per transaction. Devnet figures, which add the cost of transaction size, are a stage 3 task.
+Gas in the Pact 5.4 REPL (table gas model): 12,117 for a first withdrawal to a new account and 11,797 for a second one, against a 150,000 limit per transaction. Devnet figures, which add the cost of transaction size, are a stage 3 task.
 
 ## 3. The one hash rule
 
@@ -34,19 +34,22 @@ PH(s) = base64url_unpadded( Blake2b-256( utf8(s) ) )      -> always 43 character
 
 Check value, from the Pact documentation: `PH("hello") = Mk3PAn3UowqTLEQfNlol6GsXPe-kuOWJSCU0cbgbcs8`.
 
-Hash values are always handled as their 43-character text form, on chain and in the signing tool. The contract never sees raw bytes, so there is no byte-encoding step that could differ between the two sides. Numbers are written in base 10 with no padding. `|` is the separator; no field can contain it (hash strings are base64url, the chain id is a number, the recipient must be a principal account).
+Hash values are always handled as their 43-character text form, on chain and in the signing tool. The contract never sees raw bytes, so there is no byte-encoding step that could differ between the two sides. Numbers are written in base 10 with no padding. `|` is the separator; no field can contain it (hash strings are base64url, the chain id is a number, the recipient must be a principal account, a module name cannot contain it, and the network id given at deployment must not).
 
 ## 4. Exact formats
 
 `chain` is the chain id as text, for example `1`. `n` is the vault's counter: the number of withdrawals completed, which is also the index of the current key.
 
+`network` is the network id fixed in the module at deployment, for example `mainnet01`. `module` is the module's full name, for example `free.quantum-vault-v2`.
+
 ```
-prefix(n)        = "kqv1|" chain "|" salt "|" n "|"
+domain           = "kqv2|" network "|" module
+prefix(n)        = "kqv2|" chain "|" salt "|" n "|"
 
 step(n, i, j, x) = PH( prefix(n) i "|" j "|" x )          chain i = 0..66, step j = 0..14
-fingerprint(n)   = PH( prefix(n) "pk|" end_0 end_1 ... end_66 )
-vault id         = PH( "kqv1|vault|" chain "|" salt "|" fingerprint(0) )
-digest           = PH( "kqv1|withdraw|" chain "|" vault-id "|" n "|" recipient "|" units "|" next-fingerprint )
+fingerprint(n)   = PH( domain "|" prefix(n) "pk|" end_0 end_1 ... end_66 )
+vault id         = PH( domain "|vault|" chain "|" salt "|" fingerprint(0) )
+digest           = PH( domain "|withdraw|" chain "|" vault-id "|" n "|" recipient "|" units "|" next-fingerprint )
 ```
 
 - `units` is the amount in the smallest KDA unit (amount × 10^12) as a whole number. This avoids any question about how decimals are printed.
@@ -60,11 +63,11 @@ digest           = PH( "kqv1|withdraw|" chain "|" vault-id "|" n "|" recipient "
 
 The checksum is what stops forgery: to raise any message digit an attacker would have to lower a checksum digit, which means walking a chain backward.
 
-Each step hash includes the chain id, the salt, the key index, the chain number and the step number. No two hash steps anywhere share an input format. The intent is to stop an attacker from working on many vaults, keys or chains at once; how much this gains is a question for a cryptographic review.
+Each step hash includes the chain id, the salt, the key index, the chain number and the step number. The domain is left out of the step hashes on purpose: a withdrawal computes several hundred of them, and a longer input to each one raised gas by about half in our tests. The domain is bound once per key (the fingerprint), once per vault (its id) and once per withdrawal (the digest). No two hash steps anywhere share an input format. The intent is to stop an attacker from working on many vaults, keys or chains at once; how much this gains is a question for a cryptographic review.
 
 ## 5. Contract behavior
 
-Module `quantum-vault`, three state-changing functions:
+Module `quantum-vault-v2`, three state-changing functions:
 
 - `create-vault salt fingerprint` – registers a vault. Anyone can call it. The vault id is derived from the two inputs, so nobody can register your vault with a different key.
 - `deposit vault-id sender amount` – ordinary KDA transfer into the vault's own coin account. That account is a `c:` principal guarded by a capability that only this module can grant.
@@ -72,7 +75,7 @@ Module `quantum-vault`, three state-changing functions:
 
 Points that matter:
 
-- **No signer is required on `withdraw`.** Anyone can submit it and pay gas. The signature fixes the chain, vault, key index, recipient, amount and next key, so a submitter, a miner or a quantum attacker watching the mempool can change nothing.
+- **No signer is required on `withdraw`.** Anyone can submit it and pay gas. The signature fixes the network, module, chain, vault, key index, recipient, amount and next key, so a submitter, a miner or a quantum attacker watching the mempool can change nothing.
 - **Recipient must be a principal account** (`k:`, `w:`, `r:`, `c:`). The guard is passed by whoever submits the withdrawal and is not signed. For an account that does not exist yet, the coin contract forces the guard to match the name. For an account that already exists, the coin contract uses the guard already stored for it. Either way the funds go to the signed account name.
 - **The tools are stricter than the contract.** They only sign withdrawals to plain `k:` accounts (k: plus 64 lowercase hex characters), because a signed name that the chain can never pay would use up the key for nothing. The test page also checks, before signing, that an existing recipient account has the guard its name stands for.
 - **Replay is impossible:** after a withdrawal the counter and the stored fingerprint have changed.
@@ -83,9 +86,9 @@ Points that matter:
 
 - Phrase: 24 words, standard BIP39 list and checksum (256 bits).
 - Seed: the standard BIP39 seed (PBKDF2-HMAC-SHA512, 2,048 rounds).
-- `secret = PH("kqv1|secret|" seed "|" network "|" chain "|" module "|" vault-number)`
-- `salt = PH("kqv1|salt|" secret)` – public.
-- Start value of chain i of key n: `PH("kqv1|sk|" secret "|" n "|" i)`.
+- `secret = PH("kqv2|secret|" seed "|" network "|" chain "|" module "|" vault-number)`
+- `salt = PH("kqv2|salt|" secret)` – public.
+- Start value of chain i of key n: `PH("kqv2|sk|" secret "|" n "|" i)`.
 
 The network id (for example `mainnet01` or `development`), the chain id, the full module name and a vault number are part of the derivation. One phrase therefore gives different keys on every network, every chain and every deployment, so a one-time key can never end up signing in two places. A fresh phrase should still be used for mainnet.
 
@@ -105,13 +108,20 @@ The network id (for example `mainnet01` or `development`), the chain id, the ful
 - Ordinary wallets cannot sign for the vault. It needs this tool, and later a web page.
 - This is experimental research code with no outside review yet.
 
-## 9. Not bound on chain
+## 9. Bound to one network and one module
 
-The signed message includes the chain id, but not the network or the module name, because a Pact module cannot read either. Two deployments of this exact code on chains with the same number would accept the same signatures for a vault with the same salt and first key. The tools prevent this by deriving different keys per network and module. Binding a deployment name inside the contract (set at deploy time) is planned for the mainnet candidate; it changes the contract, so it needs a new deployment.
+A Pact module cannot read the network id or its own name while it runs. In kqv1 the signed message therefore included the chain id only, and two deployments of the same code on chains with the same number would have accepted the same signatures for a vault with the same salt and first key. The tools already prevented that by deriving different keys per network and module.
+
+kqv2 closes it in the contract as well. The deployment transaction carries `{"ns": ..., "network": ...}`; the module stores both as constants (`NETWORK`, `MODULE_NAME`, `DOMAIN`) and starts every vault id, key fingerprint and withdrawal digest with `DOMAIN`. The read-only function `deployment` returns the stored values.
+
+Two things follow:
+
+- The values are given by whoever deploys and cannot be corrected afterwards, because the module is locked. Check `deployment` right after deploying. A wrong network id would not let anyone take funds; it would mean the tools, which use the real network id, never agree with the contract, so no vault could be used.
+- The contract tests deploy the same source under a second module name and for a second network, register a vault there with the same salt and first key, and show that the vault id differs and that a signature accepted by the first deployment is refused.
 
 ## 10. Comparison point
 
-Kaspa developer Michael Sutton published an experimental vault on December 5, 2026 using the same family of signature (15 hash steps × 64 chains, BLAKE3, about 2,080-byte signatures). It relies on new Kaspa covenant features. The Kadena version runs on Pact as it exists today. Other chains have similar vault designs, so this work is described as "can be built on Kadena today", never as a first.
+Kaspa developer Michael Sutton published an experimental vault on December 2, 2026 using the same family of signature (15 hash steps × 64 chains, BLAKE3, 2,080-byte signatures, a fixed digit sum in place of checksum chains). An opt-in Winternitz vault for Solana by Dean Little dates from January 2025. It relies on new Kaspa covenant features. The Kadena version runs on Pact as it exists today. Other chains have similar vault designs, so this work is described as "can be built on Kadena today", never as a first.
 
 ## 11. Open questions for review
 

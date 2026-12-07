@@ -6,7 +6,7 @@ Run on the devnet server:
 
 What it does, in order:
   1. checks the node answers and that its hashing matches the signing tool
-  2. deploys the vault contract free.quantum-vault (once), and shows that
+  2. deploys the vault contract free.quantum-vault-v2 (once), and shows that
      loading it a second time is refused
   3. makes a new throwaway vault from a fresh recovery phrase
   4. deposits 5 test KDA
@@ -36,7 +36,7 @@ NODE_URL = os.environ.get("VAULT_DEVNET_NODE", "http://localhost:8080")
 NET = os.environ.get("VAULT_DEVNET_NET", "development")
 CHAIN = os.environ.get("VAULT_DEVNET_CHAIN", "0")
 NS = "free"
-MODULE_NAME = os.environ.get("VAULT_DEVNET_MODULE", "quantum-vault")
+MODULE_NAME = "quantum-vault-v2"  # fixed: the contract carries its own name in every signature
 MODULE = f"{NS}.{MODULE_NAME}"
 OUT_DIR = os.environ.get("VAULT_DEVNET_DIR", "/root/quantum-vault-devnet")
 RESULT_FILE = os.environ.get("VAULT_DEVNET_RESULT", "/root/quantum-vault-devnet-result.json")
@@ -48,6 +48,7 @@ SENDER_PUB = "368820f80c324bbc7c2b0610688a7da43e39f91d118732671cd9c7500ff43cca"
 SENDER_SEC = "251a920c403ae8c8f65f59142316af3c82b631fba46ddea92ee8c95035bd2898"
 GAS_CAP = [{"name": "coin.GAS", "args": []}]
 GAS_PAYER = (SENDER_PUB, SENDER_SEC, GAS_CAP)
+DEPLOY_DATA = {"ns": NS, "network": NET}
 
 API = f"{NODE_URL.rstrip('/')}/chainweb/0.0/{NET}/chain/{CHAIN}/pact/api/v1"
 RESULTS, FACTS = [], {}
@@ -147,13 +148,23 @@ def contract_text():
     packed = os.path.abspath(sys.argv[0])
     if zipfile.is_zipfile(packed):
         with zipfile.ZipFile(packed) as z:
-            text = z.read("quantum-vault.pact").decode()
+            text = z.read("quantum-vault-v2.pact").decode()
     else:
-        with open(os.path.join(HERE, "..", "pact", "quantum-vault.pact")) as f:
+        with open(os.path.join(HERE, "..", "pact", "quantum-vault-v2.pact")) as f:
             text = f.read()
-    marker = "(module quantum-vault GOVERNANCE"
-    assert text.count(marker) == 1
-    return text.replace(marker, f"(module {MODULE_NAME} GOVERNANCE")
+    assert text.count(f"(module {MODULE_NAME} GOVERNANCE") == 1
+    return text
+
+
+def foreign_signature(vault, domain, counter, recipient, amount):
+    """The vault's real keys signing the same withdrawal as another deployment
+    would write it (other network or other module). This deployment must
+    refuse it: its own digest starts with its own network and name."""
+    digest = kqv.message_digest(domain, vault.chain_id, vault.vault_id, counter, recipient, amount,
+                                vault.fingerprint(counter + 1))
+    prefix = kqv.key_prefix(vault.chain_id, vault.salt, counter)
+    ds = kqv.digits(digest)
+    return [kqv.walk_to(prefix, i, vault._sk(counter, i), ds[i]) for i in range(kqv.CHAINS)]
 
 
 def finish():
@@ -201,14 +212,20 @@ def main():
     if ok:
         record("vault contract already deployed", True, f"hash {deployed}")
     else:
-        done = send(f"deploy the vault contract {MODULE}", contract_text(), {"ns": NS}, gas_limit=140000)
+        done = send(f"deploy the vault contract {MODULE}", contract_text(), DEPLOY_DATA, gas_limit=150000)
         if not done or done["result"]["status"] != "success":
             return finish()
         FACTS["deployGas"] = done.get("gas")
         ok, deployed = read(f'(at "hash" (describe-module "{MODULE}"))')
     FACTS["moduleHash"] = deployed
-    send("loading the contract a second time is refused", contract_text(), {"ns": NS},
-         gas_limit=140000, want_failure=True)
+    send("loading the contract a second time is refused", contract_text(), DEPLOY_DATA,
+         gas_limit=150000, want_failure=True)
+    ok, dep = read(f"({MODULE}.deployment)")
+    FACTS["deployment"] = dep if ok else None
+    if not record("the contract carries this network and its own name",
+                  ok and dep.get("network") == NET and dep.get("module") == MODULE
+                  and dep.get("domain") == kqv.domain_of(NET, MODULE), dep):
+        return finish()
 
     # 3. a new throwaway vault
     vault = kqv.Vault(kqv.new_phrase(), NET, CHAIN, MODULE)
@@ -260,6 +277,13 @@ def main():
     damaged["signature"][7] = kqv.ph(damaged["signature"][7])
     ok, err, _ = dry_run(req0["code"], damaged)
     record("dry run: a damaged signature is refused", not ok, err)
+    other_net = "mainnet01" if NET != "mainnet01" else "development"
+    for label, domain in (("another network", kqv.domain_of(other_net, MODULE)),
+                          ("another module name", kqv.domain_of(NET, f"{NS}.quantum-vault"))):
+        foreign = json.loads(json.dumps(req0["data"]))
+        foreign["signature"] = foreign_signature(vault, domain, 0, recipient, "1.5")
+        ok, err, _ = dry_run(req0["code"], foreign)
+        record(f"dry run: a signature written for {label} is refused", not ok, err)
     ok, value, gas = dry_run(req0["code"], req0["data"])
     if not record("dry run: the real withdrawal is accepted", ok, f"{value} (gas {gas})"):
         return finish()
