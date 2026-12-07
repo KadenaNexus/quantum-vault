@@ -76,7 +76,8 @@ A page for trying the vault in a browser, on the devnet only. It can be open to 
 |---|---|
 | `web/site/` | The page and the browser signing code (`kqv.js`, no dependencies) |
 | `web/site/technical/` | Technical note with the recorded devnet withdrawal, served at `/technical/` |
-| `web/server/vault_gateway.py` | Serves the page and a fixed set of devnet actions on 127.0.0.1; pays gas from the devnet test account |
+| `web/server/vault_gateway.py` | Serves the page and a fixed set of devnet actions on 127.0.0.1; pays gas from the devnet test account. It also reads the Kadena Nexus vault on mainnet (balance and key number, read only, at most once a minute) for the top of the page |
+| `web/site/mainnet.js` | Writes that live balance and key number over the vault picture |
 | `web/deploy/setup_page.py` | Installer for the devnet server: service, password, HTTPS certificate, one nginx site |
 
 ```

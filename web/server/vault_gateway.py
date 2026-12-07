@@ -31,6 +31,13 @@ MAX_SENDS_PER_VISITOR = int(os.environ.get("VAULT_PAGE_MAX_SENDS_VISITOR", "20")
 MAX_CALLS_PER_MINUTE = int(os.environ.get("VAULT_PAGE_MAX_CALLS", "120"))           # one address, any action
 MAX_BODY = 20_000
 
+# The page also shows the Kadena Nexus vault on mainnet. The gateway reads it (read only, one
+# fixed call) so that the browser never has to talk to another host.
+MAINNET_NODE = os.environ.get("VAULT_PAGE_MAINNET_NODE", "https://api.chainweb-community.org")
+MAINNET_NET, MAINNET_CHAIN, MAINNET_MODULE = "mainnet01", "1", "free.quantum-vault-v2"
+MAINNET_VAULT = "TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo"
+MAINNET_SECONDS = 60          # how long one answer is reused
+
 SENDER = "sender00"
 SENDER_PUB = "368820f80c324bbc7c2b0610688a7da43e39f91d118732671cd9c7500ff43cca"
 SENDER_SEC = "251a920c403ae8c8f65f59142316af3c82b631fba46ddea92ee8c95035bd2898"
@@ -44,6 +51,7 @@ FILES = {"/": ("index.html", "text/html; charset=utf-8"),
          "/kqv.js": ("kqv.js", "text/javascript; charset=utf-8"),
          "/app.js": ("app.js", "text/javascript; charset=utf-8"),
          "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
+         "/mainnet.js": ("mainnet.js", "text/javascript; charset=utf-8"),
          "/bip39_english.txt": ("bip39_english.txt", "text/plain; charset=utf-8"),
          "/nexus-mark.png": ("nexus-mark.png", "image/png"),
          # The technical note. In production nginx serves this folder itself (it handles video
@@ -165,6 +173,48 @@ def info(_):
             "maxDeposit": str(MAX_DEPOSIT)}
 
 
+MAINNET = {"at": 0.0, "value": None}
+MAINNET_LOCK = threading.Lock()
+
+
+def mainnet_read():
+    code = (f'(let ((v ({MAINNET_MODULE}.get-vault "{MAINNET_VAULT}"))) '
+            '{"balance": (coin.get-balance (at "account" v)), "counter": (at "counter" v), '
+            '"height": (at "block-height" (chain-data))})')
+    cmd = json.dumps({"networkId": MAINNET_NET, "payload": {"exec": {"code": code, "data": {}}}, "signers": [],
+                      "meta": {"chainId": MAINNET_CHAIN, "sender": "", "gasLimit": 150000, "gasPrice": 0.00000001,
+                               "ttl": 600, "creationTime": int(time.time()) - 30},
+                      "nonce": f"vault-page-{time.time()}"}, separators=(",", ":"))
+    body = {"hash": base64.urlsafe_b64encode(cmd_hash(cmd)).rstrip(b"=").decode(), "sigs": [], "cmd": cmd}
+    url = (f"{MAINNET_NODE.rstrip('/')}/chainweb/0.0/{MAINNET_NET}/chain/{MAINNET_CHAIN}/pact/api/v1/local"
+           "?preflight=false&signatureVerification=false")
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        res = json.loads(resp.read())["result"]
+    if res["status"] != "success":
+        raise ValueError("mainnet read failed")
+    data = res["data"]
+    balance = Decimal(str(plain(data["balance"])))
+    return {"balance": format(balance.normalize(), "f"), "keyNumber": int(plain(data["counter"])),
+            "blockHeight": int(plain(data["height"])), "readAt": int(time.time())}
+
+
+def mainnet(_):
+    """The mainnet vault's balance and key number, read at most once a minute. If the mainnet node
+    does not answer, the last good answer is returned marked stale, or nulls if there is none."""
+    with MAINNET_LOCK:
+        if time.time() - MAINNET["at"] >= MAINNET_SECONDS:
+            MAINNET["at"] = time.time()
+            try:
+                MAINNET["value"] = mainnet_read()
+            except Exception as err:
+                sys.stderr.write(f"mainnet read failed: {err!r}\n")
+                if MAINNET["value"]:
+                    MAINNET["value"] = dict(MAINNET["value"], stale=True)
+        value = MAINNET["value"] or {"balance": None, "keyNumber": None, "blockHeight": None, "readAt": None}
+    return dict(value, network=MAINNET_NET, chain=MAINNET_CHAIN, module=MAINNET_MODULE, vault=MAINNET_VAULT)
+
+
 def vault(body):
     vid = need(body, "vaultId", HASH_RE, "vault id")
     ok, state = read(f'({MODULE}.get-vault "{vid}")')
@@ -234,7 +284,7 @@ def withdraw(body):
     return transact(code, data, GAS_CAP)
 
 
-ACTIONS = {"/api/info": info, "/api/vault": vault, "/api/recipient": recipient, "/api/create": create, "/api/deposit": deposit, "/api/withdraw": withdraw}
+ACTIONS = {"/api/info": info, "/api/mainnet": mainnet, "/api/vault": vault, "/api/recipient": recipient, "/api/create": create, "/api/deposit": deposit, "/api/withdraw": withdraw}
 
 
 class Handler(BaseHTTPRequestHandler):

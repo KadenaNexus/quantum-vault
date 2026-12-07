@@ -55,6 +55,16 @@
   .banner { background:var(--warn-bg); color:var(--warn-text); border-bottom:1px solid var(--warn-line); padding:10px 20px; font-size:14px; text-align:center; }
 
   .wrap { max-width:76rem; margin:0 auto; padding:1.5rem 1.25rem 2rem; }
+  .mainnet { margin:0 0 1.5rem; }
+  .mn-title { font-size:clamp(1.4rem, 2.6vw, 2rem); line-height:1.2; margin:.6rem 0 1rem; }
+  .mn-img { display:block; position:relative; max-width:60rem; }
+  .mn-img svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .mn-live { margin:.6rem 0 0; font-size:.88rem; color:var(--dim); }
+  .mn-live.mn-on::before { content:""; display:inline-block; width:.55rem; height:.55rem; margin-right:.45rem; border-radius:50%; background:#1f9d6b; }
+  .mn-img img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:14px; }
+  .mn-text { max-width:60rem; margin:1rem 0 0; padding:.9rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:8px; }
+  .divider { display:flex; align-items:center; gap:1rem; margin:2.2rem 0 0; color:var(--dim); font:600 .78rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; }
+  .divider::before, .divider::after { content:""; flex:1; height:1px; background:var(--line); }
   .hero { margin-bottom:1.25rem; }
   .eyebrow { font:600 .75rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--orange); }
   h1 { font-size:clamp(1.6rem, 3.2vw, 2.4rem); line-height:1.15; margin:.6rem 0 .5rem; max-width:24ch; text-wrap:balance; }
@@ -129,8 +139,29 @@
     </div>
   </div>
 </header>
-<div class="banner"><strong>Devnet test page.</strong> Test KDA only, on the private Nexus devnet. Experimental research code, not audited. Never type a recovery phrase here that protects real funds.</div>
 
+<div class="wrap">
+  <section class="mainnet" id="mainnet-vault">
+    <div class="eyebrow">Live on mainnet · open target</div>
+    <h2 class="mn-title">The Kadena Nexus vault on mainnet</h2>
+    <a class="mn-img" href="technical/#challenge">
+      <img src="technical/open-target.jpg" width="1600" height="900" alt="Vault door ringed by 67 hash chains, holding the Kadena Nexus vault's KDA on Kadena mainnet, with the vault's details: Winternitz one-time signature, Blake2b-256, Pact module free.quantum-vault-v2, mainnet01 chain 1.">
+      <svg viewBox="0 0 1600 900" aria-hidden="true">
+        <text id="mn-balance" x="430" y="458" text-anchor="middle" font-size="62" font-weight="800" fill="#ffffff">2,003</text>
+        <text id="mn-key" x="1080" y="700" font-size="24" font-weight="600" fill="#e8f1f3">number 2, never used</text>
+      </svg>
+    </a>
+    <p class="mn-live" id="mn-live">2,003 KDA as of December 7, 2026.</p>
+    <p class="mn-text"><strong>Kadena Nexus keeps its own KDA here.</strong> After a small pilot on December 7, 2026, we moved 2,000 KDA of Kadena Nexus funds into this vault, and we plan to add more over time. The aim is to hold Kadena Nexus assets under a hash-based withdrawal rule, and to put our own funds behind the design while it is open to review and attack. Experimental, not audited.</p>
+    <div class="hero-cta">
+      <a class="main" href="technical/#challenge">Vault details: try to break it &rarr;</a>
+      <a href="technical/#mainnet">Mainnet pilot transactions</a>
+    </div>
+  </section>
+
+  <div class="divider"><span>Devnet test</span></div>
+</div>
+<div class="banner"><strong>Devnet test page.</strong> Test KDA only, on the private Nexus devnet. Experimental research code, not audited. Never type a recovery phrase here that protects real funds.</div>
 <div class="wrap">
   <div class="hero">
     <div class="eyebrow">Nexus Research · hash-based signatures</div>
@@ -234,6 +265,7 @@
   </div>
 </div>
 <footer>Kadena Quantum Vault is a <a href="https://kadena.ws/research/">Nexus Research</a> study. Devnet only. <a href="technical/">Technical note</a> · <a href="https://kadena.ws/">Part of Kadena Nexus</a></footer>
+<script type="module" src="mainnet.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
