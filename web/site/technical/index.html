@@ -66,6 +66,7 @@
   video, figure img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:12px; background:#000; }
   figure img { background:var(--panel); max-width:36rem; }
   figure.video { max-width:64rem; }
+  figure.wide img { max-width:100%; }
   figcaption { font-size:.88rem; color:var(--dim); margin-top:.6rem; }
 
   h3 { margin:2.2rem 0 .6rem; font-size:1.12rem; color:var(--text); }
@@ -204,6 +205,10 @@ digest         = H(domain || "|withdraw|" || chain || "|" || vault_id || "|" || 
   <p>This is a pilot and nothing more: one vault, one user, a few KDA, and no independent review yet. It shows that the flow works on the live network. It does not show that the construction is safe to hold funds of value.</p>
 
   <h3 id="challenge">Open target: try to break this vault</h3>
+  <figure class="wide">
+    <img src="open-target.jpg" width="1600" height="900" alt="Illustration of a vault door ringed by 67 hash chains, 64 message chains and 3 checksum chains, holding 3 KDA, next to the pilot vault's details: Winternitz one-time signature, Blake2b-256, Pact module free.quantum-vault-v2, mainnet01 chain 1, current key number 2.">
+    <figcaption>The pilot vault on mainnet. The ring shows the 67 hash chains of one signature: 64 for the message and 3 for the checksum.</figcaption>
+  </figure>
   <p>The pilot vault stays on mainnet with 3 KDA in it, as an open target. Anyone may try to move those KDA without the recovery phrase. The question it puts on the table is simple: can a withdrawal be authorized by anything other than a valid, unused one-time signature? Classical attacks count as much as quantum ones.</p>
   <div class="table">
     <table>

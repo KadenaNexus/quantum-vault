@@ -36,7 +36,7 @@ UNIT = "/etc/systemd/system/quantum-vault-page.service"
 PUBLIC_MARK = "/etc/nginx/quantum-vault.public"     # present = the page is open to everyone
 CERT = f"/etc/letsencrypt/live/{HOST}"
 FILES = ["site/index.html", "site/app.js", "site/theme.js", "site/kqv.js", "site/bip39_english.txt", "site/nexus-mark.png",
-         "site/technical/index.html", "site/technical/page.js", "site/technical/poster.jpg", "site/technical/og.png",
+         "site/technical/index.html", "site/technical/page.js", "site/technical/poster.jpg", "site/technical/open-target.jpg", "site/technical/og.png",
          "site/technical/signature-anatomy.png", "site/technical/kadena-quantum-vault-devnet-demo.mp4",
          "server/vault_gateway.py"]
 
