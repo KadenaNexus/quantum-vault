@@ -12,7 +12,7 @@ import os, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = ["index.html", "pilot.js", "kqv.js", "bip39_english.txt", "contract.pact"]
 MAIN = r'''#!/usr/bin/env python3
-import functools, http.server, os, socket, sys, zipfile
+import functools, http.server, os, sys, zipfile
 
 PORT, DIR = 8898, "/root/quantum-vault-pilot-page"
 FILES = %r
@@ -23,13 +23,6 @@ def main():
         for name in FILES:
             with open(os.path.join(DIR, name), "wb") as f:
                 f.write(z.read("site/" + name))
-    probe = socket.socket()
-    try:
-        probe.bind(("127.0.0.1", PORT))
-    except OSError:
-        sys.exit(f"Port {PORT} is already in use. If an older copy of this page is running in another tab, stop it there with Ctrl+C and run this again.")
-    finally:
-        probe.close()
 
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
@@ -39,7 +32,10 @@ def main():
             self.send_header("X-Robots-Tag", "noindex, nofollow")
             super().end_headers()
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=DIR))
+    try:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=DIR))
+    except OSError:
+        sys.exit(f"Port {PORT} is already in use. If an older copy of this page is running in another tab, stop it there with Ctrl+C and run this again.")
     print(f"[ok] pilot page files written to {DIR}")
     print(f"[ok] serving on this server only: http://127.0.0.1:{PORT}/")
     print()
