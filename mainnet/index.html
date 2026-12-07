@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kadena Quantum Vault – mainnet pilot</title>
+<style>
+  :root { --bg:#f3f7f8; --panel:#fff; --line:#D6E0E4; --text:#123A48; --dim:#4F6B76; --teal:#1C637B; --orange:#C25F05; --ok:#1b7f4b; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width:58rem; margin:0 auto; padding:1rem 1rem 4rem; }
+  h1 { font-size:1.3rem; margin:.4rem 0 .2rem; }
+  .warn { background:#fff3df; border:1px solid #f0c987; color:#7a4300; border-radius:10px; padding:.7rem 1rem; margin:.8rem 0; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1rem; margin:.8rem 0; }
+  .card h2 { font-size:1.02rem; margin:0 0 .4rem; display:flex; gap:.5rem; align-items:center; }
+  .card h2 .n { background:var(--teal); color:#fff; border-radius:50%; width:1.6rem; height:1.6rem; display:inline-flex; align-items:center; justify-content:center; font-size:.85rem; flex:none; }
+  .card.done h2 .n { background:var(--ok); }
+  .card.off { opacity:.55; }
+  p { margin:.35rem 0; }
+  .dim { color:var(--dim); font-size:.9rem; }
+  button { font:inherit; font-weight:600; padding:.55rem 1rem; border-radius:8px; border:1px solid var(--teal); background:var(--teal); color:#fff; cursor:pointer; margin:.4rem .4rem 0 0; }
+  button.ghost { background:transparent; color:var(--teal); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input, textarea { font:inherit; width:100%; padding:.5rem .6rem; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--text); }
+  textarea { min-height:4.2rem; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.9rem; }
+  label { display:block; font-size:.85rem; color:var(--dim); margin:.5rem 0 .15rem; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; }
+  @media (max-width:640px) { .row { grid-template-columns:1fr; } }
+  .mono { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.85rem; word-break:break-all; }
+  .state { margin-top:.5rem; padding:.5rem .7rem; border-radius:8px; background:var(--bg); font-size:.92rem; }
+  .state.ok { background:#e6f4ec; color:#12573a; }
+  .state.bad { background:#fdeceb; color:var(--bad); }
+  .phrase { font-family:ui-monospace, Menlo, Consolas, monospace; background:#fff8e8; border:1px dashed #f0c987; border-radius:8px; padding:.7rem; line-height:1.9; }
+  #log { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.8rem; white-space:pre-wrap; word-break:break-all; max-height:22rem; overflow:auto; background:#0f2630; color:#d7e6ea; border-radius:10px; padding:.8rem; }
+  a { color:var(--teal); }
+</style></head>
+<body><main>
+  <h1>Kadena Quantum Vault – mainnet pilot</h1>
+  <p class="dim" id="where">Loading…</p>
+  <div class="warn"><strong>Real KDA on Kadena mainnet.</strong> Experimental research code, not audited. This page is for the Kadena Nexus pilot only: at most <span id="cap">5</span> KDA in the vault. Every transaction is signed in your own wallet. Never type a recovery phrase here that protects other funds.</div>
+
+  <div class="card" id="c1"><h2><span class="n">1</span>Connect eckoWALLET</h2>
+    <p class="dim">The page asks the wallet for your account, then reads its balance from the node.</p>
+    <button id="connect">Connect eckoWALLET</button>
+    <div class="state" id="s1">Not connected.</div></div>
+
+  <div class="card off" id="c2"><h2><span class="n">2</span>Deploy the contract</h2>
+    <p class="dim">Deploys <span class="mono" id="modname"></span>, locked, with the network id fixed inside it. Done once per chain. The page tries it on the node first and shows the gas before the wallet opens.</p>
+    <button id="deploy" disabled>Deploy the contract</button>
+    <div class="state" id="s2">Waiting for step 1.</div></div>
+
+  <div class="card off" id="c3"><h2><span class="n">3</span>Make the vault's keys</h2>
+    <p class="dim">All one-time keys come from one recovery phrase. It stays in this browser tab only and is never sent anywhere. Write it down: without it the vault's KDA cannot be withdrawn.</p>
+    <button id="newphrase" disabled>Make a new recovery phrase</button>
+    <button id="havephrase" class="ghost" disabled>I already have one</button>
+    <div id="phrasebox" hidden>
+      <label for="phrase">Recovery phrase (24 words)</label>
+      <textarea id="phrase" autocomplete="off" spellcheck="false"></textarea>
+      <label><input type="checkbox" id="wrote" style="width:auto"> I wrote this phrase down on paper</label>
+      <button id="usephrase" disabled>Use this phrase</button>
+    </div>
+    <div class="state" id="s3">Waiting for step 2.</div></div>
+
+  <div class="card off" id="c4"><h2><span class="n">4</span>Create the vault</h2>
+    <p class="dim">Registers the vault's first one-time key on chain. No KDA moves.</p>
+    <button id="create" disabled>Create the vault</button>
+    <div class="state" id="s4">Waiting for step 3.</div></div>
+
+  <div class="card off" id="c5"><h2><span class="n">5</span>Deposit</h2>
+    <div class="row"><div><label for="damount">Amount in KDA</label><input id="damount" value="5" inputmode="decimal"></div><div></div></div>
+    <button id="deposit" disabled>Deposit into the vault</button>
+    <div class="state" id="s5">Waiting for step 4.</div></div>
+
+  <div class="card off" id="c6"><h2><span class="n">6</span>Withdraw with a one-time signature</h2>
+    <p class="dim">The withdrawal is signed in this tab with the vault's current one-time key. Your wallet only pays the gas: it cannot move the vault's KDA.</p>
+    <div class="row"><div><label for="wamount">Amount in KDA</label><input id="wamount" value="1" inputmode="decimal"></div>
+      <div><label for="wto">Recipient (k: account)</label><input id="wto" class="mono" autocomplete="off" spellcheck="false"></div></div>
+    <button id="withdraw" disabled>Sign and withdraw</button>
+    <button id="replay" class="ghost" disabled>Check: is the last signature refused now?</button>
+    <div class="state" id="s6">Waiting for step 5.</div></div>
+
+  <div class="card"><h2>Vault on chain</h2><div class="state mono" id="vaultstate">–</div>
+    <button id="refresh" class="ghost" disabled>Read again</button></div>
+
+  <div class="card"><h2>Activity</h2><div id="log"></div>
+    <button id="copylog" class="ghost">Copy the activity log</button></div>
+</main>
+<script type="module" src="pilot.js"></script>
+</body></html>
