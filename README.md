@@ -2,7 +2,7 @@
 
 A Kadena Nexus research study: a vault where KDA moves only with a quantum-safe, hash-based one-time signature, checked on-chain by a Pact contract. No hard fork needed.
 
-**Status: experimental research code. Not audited. Do not use with funds of value.** A small mainnet pilot ran on December 7, 2026 (one vault, 5 KDA): see `docs/mainnet-pilot.md`. The public demo runs on a private devnet.
+**Status: live on Kadena mainnet and in use by Kadena Nexus for its own funds. No independent audit yet. Not open to the public: please do not put your own funds in it until an audit is done.** A small mainnet pilot ran on December 7, 2026 (one vault, 5 KDA): see `docs/mainnet-pilot.md`. The public demo runs on a private devnet.
 
 - Live devnet demo: https://quantumvault.kadena.ws/
 - Technical note with a recorded withdrawal: https://quantumvault.kadena.ws/technical/
@@ -52,7 +52,7 @@ The tool remembers which keys have signed (in `~/.kqv/`) and refuses to sign a s
 3. Devnet run: gas, size, withdrawals per block – done, see `docs/devnet-runs.md`
 4. Devnet test page – done, live at https://quantumvault.kadena.ws/
 5. Outside review – open. Review package: `docs/review-package.md`. Review from Pact developers and cryptographers is welcome; please open an issue.
-6. Small mainnet pilot, labeled experimental – done on December 7, 2026, see `docs/mainnet-pilot.md`. Contract `free.quantum-vault-v2` on mainnet chain 1
+6. Small mainnet pilot – done on December 7, 2026, see `docs/mainnet-pilot.md`. Contract `free.quantum-vault-v2` on mainnet chain 1
 7. Nexus Research write-up – technical note published
 
 ## Devnet run (stage 3)

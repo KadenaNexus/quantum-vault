@@ -43,7 +43,9 @@ def main():
         answer = json.loads(urllib.request.urlopen(req, timeout=20).read())
         assert answer["balance"] is None and answer["keyNumber"] is None, answer
         assert answer["vault"] == "TTYzCLb1kLqA4LAKUJ5C09pW59DWTuW3q4VD8vlRJRo" and answer["network"] == "mainnet01", answer
-        print("mainnet figures: empty when the mainnet node is out of reach, ok")
+        got = urllib.request.urlopen(f"http://127.0.0.1:{port}/api/mainnet", timeout=20)
+        assert got.headers["Access-Control-Allow-Origin"] == "https://kadena.ws" and json.loads(got.read())["balance"] is None
+        print("mainnet figures: empty when the mainnet node is out of reach, readable by kadena.ws, ok")
         done = subprocess.run(["node", os.path.join(HERE, "test_page_flow.mjs")],
                               env=dict(os.environ, GATEWAY=f"http://127.0.0.1:{port}"))
     finally:

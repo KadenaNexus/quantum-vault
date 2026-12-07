@@ -293,12 +293,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), fmt % args))
 
-    def reply(self, status, body, kind="application/json"):
+    def reply(self, status, body, kind="application/json", open_to=None):
         raw = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(raw)))
         self.send_header("Cache-Control", "no-store")
+        if open_to:   # lets one other site of ours read this answer from the browser
+            self.send_header("Access-Control-Allow-Origin", open_to)
+            self.send_header("Vary", "Origin")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -309,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
+        if self.path.split("?")[0] == "/api/mainnet":   # read only and cached; kadena.ws shows the figure too
+            return self.reply(200, mainnet({}), open_to="https://kadena.ws")
         found = FILES.get(self.path.split("?")[0])
         if not found:
             return self.reply(404, {"error": "not found"})
