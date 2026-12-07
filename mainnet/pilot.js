@@ -436,7 +436,7 @@ $("withdraw").onclick = () => guarded("s6", async () => {
   const started = performance.now();
   const { request, reused } = await signOnce(vault, counter, recipient, amount);
   log(reused ? `One-time key ${counter}: the same request was signed before in this browser; sending that same request.`
-             : `One-time key ${counter}: signed in ${Math.round(performance.now() - started)} ms (${request.signature.length} values, ${request.signature.join("").length * 3 / 4 | 0} bytes).`);
+             : `One-time key ${counter}: signed in ${Math.round(performance.now() - started)} ms (${request.signature.length} values of 32 bytes, ${request.signature.length * 32} bytes).`);
   const tx = withdrawTx(request, guard);
   const t = await transact("s6", `Withdraw ${request.amount} KDA (key ${counter})`, tx.code, tx.data, [{ name: "coin.GAS", args: [] }]);
   S.lastWithdrawal = { tx, counter };

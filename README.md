@@ -2,7 +2,7 @@
 
 A Kadena Nexus research study: a vault where KDA moves only with a quantum-safe, hash-based one-time signature, checked on-chain by a Pact contract. No hard fork needed.
 
-**Status: experimental research code. Not audited. Devnet only. Do not use with real funds.**
+**Status: experimental research code. Not audited. Do not use with funds of value.** A small mainnet pilot ran on December 7, 2026 (one vault, 5 KDA): see `docs/mainnet-pilot.md`. The public demo runs on a private devnet.
 
 - Live devnet demo: https://quantumvault.kadena.ws/
 - Technical note with a recorded withdrawal: https://quantumvault.kadena.ws/technical/
@@ -52,7 +52,7 @@ The tool remembers which keys have signed (in `~/.kqv/`) and refuses to sign a s
 3. Devnet run: gas, size, withdrawals per block – done, see `docs/devnet-runs.md`
 4. Devnet test page – done, live at https://quantumvault.kadena.ws/
 5. Outside review – open. Review package: `docs/review-package.md`. Review from Pact developers and cryptographers is welcome; please open an issue.
-6. Small mainnet pilot, labeled experimental – planned
+6. Small mainnet pilot, labeled experimental – done on December 7, 2026, see `docs/mainnet-pilot.md`. Contract `free.quantum-vault-v2` on mainnet chain 1
 7. Nexus Research write-up – technical note published
 
 ## Devnet run (stage 3)
@@ -89,6 +89,16 @@ python3 vault_page_setup.zip                          # on the server, as root
 python3 vault_page_setup.zip --public                 # open to everyone, no password
 python3 vault_page_setup.zip --private                # behind a password again
 ```
+
+## Mainnet pilot page (stage 6)
+
+| Path | What it is |
+|---|---|
+| `mainnet/index.html`, `mainnet/pilot.js` | A plain page for the pilot. It builds each transaction, tries it on the node, asks a browser wallet (eckoWALLET) to sign, checks the wallet's answer, then sends it. The vault is capped at 5 KDA |
+| `mainnet/test_pilot.py` | Drives the page in Chrome against a stand-in node and wallet (31 checks) |
+| `mainnet/make_pilot_bundle.py` | Packs the page into one file that serves it on 127.0.0.1 |
+
+The gas-paying key signs for gas only, plus one exact transfer for the deposit. It never reaches the page.
 
 ## License
 
