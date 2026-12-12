@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Kadena Quantum Vault: technical note on a quantum-resistant KDA vault | Kadena Nexus</title>
-<meta name="description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta name="description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Kadena Nexus">
 <meta property="og:title" content="Kadena Quantum Vault: a quantum-resistant KDA vault, checked in Pact">
-<meta property="og:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta property="og:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta property="og:url" content="https://quantumvault.kadena.ws/technical/">
 <meta property="og:image" content="https://quantumvault.kadena.ws/technical/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@KadenaNexus">
 <meta name="twitter:title" content="Kadena Quantum Vault: a quantum-resistant KDA vault, checked in Pact">
-<meta name="twitter:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta name="twitter:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta name="twitter:image" content="https://quantumvault.kadena.ws/technical/og.png">
 <link rel="icon" type="image/png" href="/nexus-mark.png">
 <style>
@@ -45,6 +45,7 @@
   button:focus-visible, a:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
 
   .banner { background:var(--warn-bg); color:var(--warn-text); border-bottom:1px solid var(--warn-line); padding:10px 20px; font-size:14px; text-align:center; }
+  .banner a { color:inherit; text-decoration:underline; }
 
   article { max-width:76rem; margin:0 auto; padding:2rem 1.25rem 3rem; }
   .eyebrow { font:600 .75rem/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--orange); }
@@ -96,12 +97,12 @@
     <div class="nx-actions"><button id="theme" type="button" aria-label="Switch between light and dark mode">Light mode</button><a class="nx-buy" href="https://www.gate.com/trade/KDA_USDT" target="_blank" rel="noopener noreferrer">Buy KDA</a></div>
   </div>
 </header>
-<div class="banner"><strong>Live on Kadena mainnet: a quantum-resistant vault built by Kadena Nexus.</strong> It is in use today for Kadena Nexus funds. Not open to the public yet. A public release is planned after an independent audit. The public demo runs on a private Chainweb devnet with test KDA only.</div>
+<div class="banner"><strong>Live on Kadena mainnet: a quantum-resistant vault built by Kadena Nexus.</strong> It is in use today for Kadena Nexus funds, and since December 2026 anyone can open a vault in the same contract with the <a href="https://kuantumwallet.com/">Kuantum wallet</a>. The contract has no independent audit yet. The demo on this site runs on a private Chainweb devnet with test KDA only.</div>
 
 <article>
-  <div class="eyebrow">Kadena Nexus Research · December 5, 2026 · updated December 7 · Technical note</div>
+  <div class="eyebrow">Kadena Nexus Research · December 5, 2026 · updated December 12 · Technical note</div>
   <h1>Kadena Quantum Vault: a <em>quantum-resistant</em> KDA vault, checked in Pact</h1>
-  <p class="lede">Kadena Nexus built a <strong>quantum-resistant</strong> KDA vault. Withdrawals are authorized by a Winternitz one-time signature, a hash-based scheme, checked by a Pact smart contract. On our private Chainweb devnet, the vault released 1 test KDA and advanced from signing key 0 to signing key 1 in the same transaction. The vault uses Chainweb's existing Pact runtime and required no hard fork or new cryptographic opcode. On December 7, 2026, a small pilot repeated the flow on Kadena mainnet: one vault, 5 KDA, two withdrawals with two one-time keys (<a href="#mainnet">section 06</a>). The same vault now holds Kadena Nexus funds. It is not open to the public yet; a public release is planned after an independent audit.</p>
+  <p class="lede">Kadena Nexus built a <strong>quantum-resistant</strong> KDA vault. Withdrawals are authorized by a Winternitz one-time signature, a hash-based scheme, checked by a Pact smart contract. On our private Chainweb devnet, the vault released 1 test KDA and advanced from signing key 0 to signing key 1 in the same transaction. The vault uses Chainweb's existing Pact runtime and required no hard fork or new cryptographic opcode. On December 7, 2026, a small pilot repeated the flow on Kadena mainnet: one vault, 5 KDA, two withdrawals with two one-time keys (<a href="#mainnet">section 06</a>). The same vault now holds Kadena Nexus funds. Since December 2026 anyone can open a vault in the same contract with the <a href="https://kuantumwallet.com/">Kuantum wallet</a>. The contract has no independent audit yet.</p>
   <div class="scope">
     <p><strong>Why "quantum-resistant".</strong> Ordinary Kadena accounts are protected by Ed25519, an elliptic-curve signature that a large enough quantum computer could break with Shor's algorithm. This vault does not use elliptic curves to authorize a withdrawal. It uses a hash-based signature, a family of schemes designed to resist quantum attacks, built here only from the Blake2b-256 hash function. The security level of the complete construction still needs independent cryptographic review, and the claim covers the vault's spending rule only.</p>
   </div>
@@ -123,7 +124,7 @@
   <h2><span class="n">02</span> What the experiment protects</h2>
   <p>An ordinary Ed25519 signature can authorize transaction submission and gas payment. Authorization to debit this vault comes from a separate, hash-based signature evaluated by the contract. This lets us test a post-quantum custody design for a particular KDA balance at the application layer, with the existing transaction pipeline.</p>
   <div class="scope">
-    <p><strong>Scope.</strong> The scope is the vault's spending rule. Chainweb consensus, ordinary KDA accounts, and custody after withdrawal keep their existing security assumptions. The contract runs on the private devnet and on mainnet, where it is used by Kadena Nexus only. It has no independent audit yet.</p>
+    <p><strong>Scope.</strong> The scope is the vault's spending rule. Chainweb consensus, ordinary KDA accounts, and custody after withdrawal keep their existing security assumptions. The contract runs on the private devnet and on mainnet, where it is used by Kadena Nexus and, through the <a href="https://kuantumwallet.com/">Kuantum wallet</a>, by the public. It has no independent audit yet.</p>
   </div>
 
   <h2><span class="n">03</span> How Pact controls the balance</h2>
@@ -245,7 +246,7 @@ digest         = H(domain || "|withdraw|" || chain || "|" || vault_id || "|" || 
         <tr><td>Receiving funds</td><td>plain <code>coin.transfer</code> to the vault's <code>c:</code> account, no key used</td><td>transfer to the vault PDA</td><td>KOC2: covenant deposit, or an Inbox address with a sponsored sweep</td></tr>
         <tr><td>Measured cost</td><td>10,649–13,548 gas, about 4,450-byte transaction</td><td>built to fit Solana's compute and instruction limits</td><td>KOC1 input script 8,711 bytes, 178,511 VM units</td></tr>
         <tr><td>Where it was run</td><td>private Chainweb devnet (CE node 3.2) and a small mainnet pilot</td><td>program tests in the repository</td><td>local execution in Rusty Kaspa's VM</td></tr>
-        <tr><td>Stated status</td><td>used by Kadena Nexus; no independent audit yet; not open to the public</td><td>use at your own risk</td><td>experimental, needs independent audit</td></tr>
+        <tr><td>Stated status</td><td>used by Kadena Nexus and open to the public through the Kuantum wallet; no independent audit yet</td><td>use at your own risk</td><td>experimental, needs independent audit</td></tr>
       </tbody>
     </table>
   </div>

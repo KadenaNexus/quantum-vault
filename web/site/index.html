@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Kadena Quantum Vault | Kadena Nexus</title>
-<meta name="description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta name="description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kadena Nexus">
 <meta property="og:title" content="Kadena Quantum Vault: devnet demo">
-<meta property="og:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta property="og:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta property="og:url" content="https://quantumvault.kadena.ws/">
 <meta property="og:image" content="https://quantumvault.kadena.ws/technical/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@KadenaNexus">
 <meta name="twitter:title" content="Kadena Quantum Vault: devnet demo">
-<meta name="twitter:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Not open to the public yet.">
+<meta name="twitter:description" content="A quantum-resistant KDA vault by Kadena Nexus, live on Kadena mainnet: withdrawals are authorized by a hash-based Winternitz one-time signature checked in a Pact contract. No hard fork. Open to the public through the Kuantum wallet. No independent audit yet.">
 <meta name="twitter:image" content="https://quantumvault.kadena.ws/technical/og.png">
 <link rel="icon" type="image/png" href="nexus-mark.png">
 <script src="theme.js"></script>
@@ -63,6 +63,7 @@
   .mn-live.mn-on::before { content:""; display:inline-block; width:.55rem; height:.55rem; margin-right:.45rem; border-radius:50%; background:#1f9d6b; }
   .mn-img img { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:14px; }
   .mn-text { max-width:60rem; margin:1rem 0 0; padding:.9rem 1.1rem; background:var(--panel); border:1px solid var(--line); border-left:3px solid var(--orange); border-radius:8px; }
+  .mn-text a { color:var(--teal); }
   .divider { display:flex; align-items:center; gap:1rem; margin:2.2rem 0 0; color:var(--dim); font:600 .78rem/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing:.14em; text-transform:uppercase; }
   .divider::before, .divider::after { content:""; flex:1; height:1px; background:var(--line); }
   .hero { margin-bottom:1.25rem; }
@@ -152,7 +153,7 @@
       </svg>
     </a>
     <p class="mn-live" id="mn-live">2,003 KDA as of December 7, 2026.</p>
-    <p class="mn-text"><strong>Kadena Nexus keeps its own KDA here.</strong> After a small pilot on December 7, 2026, we moved 2,000 KDA of Kadena Nexus funds into this vault, and we plan to add more over time. The aim is to hold Kadena Nexus assets under a hash-based withdrawal rule, and to put our own funds behind the design while it is open to review and attack. Not open to the public yet. A public release is planned after an independent audit.</p>
+    <p class="mn-text"><strong>Kadena Nexus keeps its own KDA here.</strong> After a small pilot on December 7, 2026, we moved 2,000 KDA of Kadena Nexus funds into this vault, and we plan to add more over time. The aim is to hold Kadena Nexus assets under a hash-based withdrawal rule, and to put our own funds behind the design while it is open to review and attack. Anyone can open a vault of their own in the same contract with the <a href="https://kuantumwallet.com/">Kuantum wallet</a>. The contract has no independent audit yet.</p>
     <div class="hero-cta">
       <a class="main" href="technical/#challenge">Vault details: try to break it &rarr;</a>
       <a href="technical/#mainnet">Mainnet pilot transactions</a>
